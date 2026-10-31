@@ -59,10 +59,10 @@
             <th:block th:if="${esPersonal}">
                 <a th:href="@{/agenda}" class="mn-nav__link" th:classappend="${activo == 'agenda'} ? 'active'"><i class="bi bi-calendar3" aria-hidden="true"></i><span>Agenda</span></a>
                 <th:block th:if="${usuarioSesion.rol != 'PSICOLOGO'}">
-                    <span class="mn-nav__link disabled" aria-disabled="true">
+                    <a th:href="@{/pacientes}" class="mn-nav__link"
+                       th:classappend="${activo == 'pacientes'} ? 'active'">
                         <i class="bi bi-people" aria-hidden="true"></i><span>Pacientes</span>
-                        <small class="mn-nav__pronto">Pronto</small>
-                    </span>
+                    </a>
                     <a th:href="@{/psicologos}" class="mn-nav__link"
                        th:classappend="${activo == 'psicologos'} ? 'active'">
                         <i class="bi bi-person-badge" aria-hidden="true"></i><span>Psicólogos</span>
