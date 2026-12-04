@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head('Monitoreo y tareas')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('sistema')}"></aside>
+
+    <main class="mn-main" th:with="p=${panel}">
+        <header th:replace="~{fragments/panel :: topbar('Monitoreo y tareas', 'Salud, rendimiento y tareas programadas de MenteNova. Los mismos datos se publican en /actuator.')}"></header>
+
+        <div th:if="${exito}" class="alert alert-success d-flex align-items-center gap-2" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i><span th:text="${exito}">Tarea ejecutada.</span>
+        </div>
+        <div th:if="${error}" class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i><span th:text="${error}">La tarea falló.</span>
+        </div>
+
+        <p class="text-secondary small mb-3">
+            Actualizado el <span th:text="${#temporals.format(p.generadoEn, 'dd/MM/yyyy HH:mm:ss')}">04/12/2026 10:00:00</span>.
+            Las métricas se acumulan desde el último arranque (activo hace <span th:text="${p.jvm.minutosActivo}">0</span> min).
+            <a th:href="@{/admin/sistema}" class="mn-link">Actualizar</a>
+        </p>
+
+        <section class="mn-kpis mb-4" aria-label="Indicadores principales">
+            <article class="mn-card mn-kpi">
+                <div class="mn-kpi__icon" th:classappend="${p.salud.arriba()} ? 'mn-tone--ATENDIDA' : 'mn-tone--CANCELADA'">
+                    <i class="bi bi-heart-pulse" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <p class="mn-kpi__label">Salud general</p>
+                    <p class="mn-kpi__value" th:text="${p.salud.estado}">UP</p>
+                    <p class="mn-kpi__hint">/actuator/health</p>
+                </div>
+            </article>
+            <article class="mn-card mn-kpi">
+                <div class="mn-kpi__icon" th:classappend="${p.http.porcentajeDentroMeta == null or p.http.porcentajeDentroMeta >= 95} ? 'mn-tone--ATENDIDA' : 'mn-tone--PENDIENTE'">
+                    <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <p class="mn-kpi__label">Peticiones ≤ 2 s (RNF05)</p>
+                    <p class="mn-kpi__value"
+                       th:text="${p.http.porcentajeDentroMeta == null} ? '—' : ${#numbers.formatDecimal(p.http.porcentajeDentroMeta, 1, 1)} + ' %'">100 %</p>
+                    <p class="mn-kpi__hint" th:text="|${p.http.lentas} lentas de ${p.http.peticiones}|">0 lentas de 0</p>
+                </div>
+            </article>
+            <article class="mn-card mn-kpi">
+                <div class="mn-kpi__icon" th:classappend="${p.http.tasaError5xx() < 1} ? 'mn-tone--ATENDIDA' : 'mn-tone--CANCELADA'">
+                    <i class="bi bi-bug" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <p class="mn-kpi__label">Errores HTTP 5xx</p>
+                    <p class="mn-kpi__value" th:text="${#numbers.formatDecimal(p.http.tasaError5xx(), 1, 2)} + ' %'">0 %</p>
+                    <p class="mn-kpi__hint" th:text="|${p.http.errores5xx} errores 5xx · ${p.http.errores4xx} 4xx|">0</p>
+                </div>
+            </article>
+            <article class="mn-card mn-kpi">
+                <div class="mn-kpi__icon" th:classappend="${p.jvm.porcentajeHeap < 85} ? 'mn-tone--ATENDIDA' : 'mn-tone--CANCELADA'">
+                    <i class="bi bi-memory" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <p class="mn-kpi__label">Memoria heap JVM</p>
+                    <p class="mn-kpi__value" th:text="${#numbers.formatDecimal(p.jvm.porcentajeHeap, 1, 1)} + ' %'">10 %</p>
+                    <p class="mn-kpi__hint" th:text="|${#numbers.formatDecimal(p.jvm.heapUsadoMb, 1, 0)} de ${#numbers.formatDecimal(p.jvm.heapMaximoMb, 1, 0)} MB|">100 de 1000 MB</p>
+                </div>
+            </article>
+        </section>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-4">
+                <section class="mn-card h-100">
+                    <div class="mn-card__header"><h2 class="mn-card__title">Componentes</h2></div>
+                    <div class="mn-card__body">
+                        <dl class="mn-datos">
+                            <th:block th:each="c : ${p.salud.componentes}">
+                                <dt th:text="${c.key}">db</dt>
+                                <dd>
+                                    <span class="mn-estado" th:classappend="${c.value == 'UP'} ? 'mn-tone--ATENDIDA' : 'mn-tone--CANCELADA'"
+                                          th:text="${c.value}">UP</span>
+                                </dd>
+                            </th:block>
+                            <dt>CPU del proceso</dt>
+                            <dd th:text="${#numbers.formatDecimal(p.jvm.cpuPorcentaje, 1, 1)} + ' %'">2 %</dd>
+                            <dt>Hilos activos</dt>
+                            <dd th:text="${p.jvm.hilos}">40</dd>
+                            <dt>Conexiones a PostgreSQL</dt>
+                            <dd th:text="|${#numbers.formatDecimal(p.jvm.conexionesActivas, 1, 0)} activas de ${#numbers.formatDecimal(p.jvm.conexionesMaximas, 1, 0)}|">0 de 10</dd>
+                        </dl>
+                    </div>
+                </section>
+            </div>
+            <div class="col-lg-8">
+                <section class="mn-card h-100">
+                    <div class="mn-card__header">
+                        <div>
+                            <h2 class="mn-card__title">Operaciones del negocio</h2>
+                            <p class="mn-card__subtitle">Contadores propios (mentenova.*) desde el arranque.</p>
+                        </div>
+                    </div>
+                    <div class="mn-card__body">
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <dl class="mn-datos">
+                                    <dt>Agendamientos (registrar/reprogramar)</dt>
+                                    <dd th:text="${p.negocio.agendamientos}">0</dd>
+                                    <dt>Tiempo de agendamiento</dt>
+                                    <dd th:text="|prom. ${#numbers.formatDecimal(p.negocio.agendamientoPromedioMs, 1, 0)} ms · máx. ${#numbers.formatDecimal(p.negocio.agendamientoMaximoMs, 1, 0)} ms|">0 ms</dd>
+                                    <dt>Citas registradas / reprogramadas</dt>
+                                    <dd th:text="|${p.negocio.citasRegistradas} / ${p.negocio.citasReprogramadas}|">0 / 0</dd>
+                                    <dt>Pagos registrados o cobrados</dt>
+                                    <dd th:text="${p.negocio.pagosRegistrados}">0</dd>
+                                </dl>
+                            </div>
+                            <div class="col-sm-6">
+                                <dl class="mn-datos">
+                                    <dt>Recordatorios enviados / con error</dt>
+                                    <dd th:text="|${p.negocio.recordatoriosEnviados} / ${p.negocio.recordatoriosConError}|">0 / 0</dd>
+                                    <dt>Inicios de sesión exitosos / fallidos</dt>
+                                    <dd th:text="|${p.negocio.loginsExitosos} / ${p.negocio.loginsFallidos}|">0 / 0</dd>
+                                    <dt>Accesos denegados (403)</dt>
+                                    <dd th:text="${p.negocio.accesosDenegados}">0</dd>
+                                    <dt>Confirmadas vencidas sin atención</dt>
+                                    <dd th:text="${p.confirmadasSinAtencion}">0</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <section class="mn-card mb-4">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title">Tiempos de respuesta por ruta</h2>
+                    <p class="mn-card__subtitle">Rutas más lentas en promedio. Meta RNF05: 2 000 ms.</p>
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(p.http.masLentos)}" class="mn-empty">
+                <i class="bi bi-speedometer" aria-hidden="true"></i><span>Aún no hay peticiones registradas.</span>
+            </div>
+            <div class="table-responsive" th:unless="${#lists.isEmpty(p.http.masLentos)}">
+                <table class="table mn-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Ruta</th>
+                        <th scope="col" class="text-end">Peticiones</th>
+                        <th scope="col" class="text-end">Promedio (ms)</th>
+                        <th scope="col" class="text-end">p95 (ms)</th>
+                        <th scope="col" class="text-end">Máximo reciente (ms)</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="e : ${p.http.masLentos}" th:classappend="${e.superaMeta()} ? 'table-warning'">
+                        <td><code th:text="|${e.metodo} ${e.uri}|">GET /citas</code></td>
+                        <td class="text-end mn-num" th:text="${e.peticiones}">10</td>
+                        <td class="text-end mn-num" th:text="${#numbers.formatDecimal(e.promedioMs, 1, 1)}">25.0</td>
+                        <td class="text-end mn-num" th:text="${e.p95Ms == null} ? '—' : ${#numbers.formatDecimal(e.p95Ms, 1, 1)}">40.0</td>
+                        <td class="text-end mn-num" th:text="${#numbers.formatDecimal(e.maximoMs, 1, 1)}">80.0</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="mn-card mb-4">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title">Tareas programadas (cron jobs)</h2>
+                    <p class="mn-card__subtitle" th:text="${p.planificadorActivo} ? 'Planificador activo. También puedes ejecutarlas ahora.' : 'Planificador desactivado (app.tareas.habilitadas=false). Solo ejecución manual.'">Planificador activo.</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table mn-table align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">Tarea</th>
+                        <th scope="col">Cron</th>
+                        <th scope="col">Última ejecución</th>
+                        <th scope="col">Resultado</th>
+                        <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="t : ${p.tareas}">
+                        <td>
+                            <strong th:text="${t.nombre}">recordatorios</strong>
+                            <small class="d-block text-secondary" th:text="${t.descripcion}">Descripción</small>
+                        </td>
+                        <td><code th:text="${t.cron}">0 */15 * * * *</code></td>
+                        <td class="text-nowrap">
+                            <th:block th:if="${t.ultima.isPresent()}">
+                                <span th:text="${#temporals.format(t.ultima.get().inicio, 'dd/MM/yyyy HH:mm:ss')}">04/12/2026 10:00</span>
+                                <small class="d-block text-secondary" th:text="|${t.ultima.get().duracionMs} ms · ${t.ultima.get().origen}|">12 ms</small>
+                            </th:block>
+                            <span th:unless="${t.ultima.isPresent()}" class="text-secondary">Sin ejecutar desde el arranque</span>
+                        </td>
+                        <td>
+                            <th:block th:if="${t.ultima.isPresent()}">
+                                <span class="mn-estado" th:classappend="${t.ultima.get().exito} ? 'mn-tone--ATENDIDA' : 'mn-tone--CANCELADA'"
+                                      th:text="${t.ultima.get().exito} ? 'OK' : 'ERROR'">OK</span>
+                                <small class="d-block" th:text="${t.ultima.get().detalle}">generados=0</small>
+                            </th:block>
+                        </td>
+                        <td class="text-end">
+                            <form th:action="@{/admin/sistema/tareas/{t}/ejecutar(t=${t.nombre})}" method="post">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-play-fill" aria-hidden="true"></i> Ejecutar ahora
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="mn-card">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title">Últimas notificaciones</h2>
+                    <p class="mn-card__subtitle">
+                        <th:block th:each="e, it : ${p.notificacionesPorEstado}"><span th:text="|${e.key}: ${e.value}|">ENVIADA: 0</span><span th:unless="${it.last}"> · </span></th:block>
+                    </p>
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(p.ultimasNotificaciones)}" class="mn-empty">
+                <i class="bi bi-bell-slash" aria-hidden="true"></i><span>Todavía no se generaron recordatorios.</span>
+            </div>
+            <div class="table-responsive" th:unless="${#lists.isEmpty(p.ultimasNotificaciones)}">
+                <table class="table mn-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Cita</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Canal</th>
+                        <th scope="col">Destinatario</th>
+                        <th scope="col">Programada</th>
+                        <th scope="col">Enviada</th>
+                        <th scope="col">Estado</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="n : ${p.ultimasNotificaciones}">
+                        <td><a class="mn-link" th:href="@{/citas/{id}(id=${n.idCita})}" th:text="'#' + ${n.idCita}">#600</a></td>
+                        <td th:text="${n.tipo}">RECORDATORIO</td>
+                        <td th:text="${n.canal}">CORREO</td>
+                        <td th:text="${n.destinatario}">pa***@demo.mentenova.local</td>
+                        <td class="text-nowrap" th:text="${n.fechaProgramada == null} ? '—' : ${#temporals.format(n.fechaProgramada, 'dd/MM HH:mm')}">04/12 10:00</td>
+                        <td class="text-nowrap" th:text="${n.fechaEnvio == null} ? '—' : ${#temporals.format(n.fechaEnvio, 'dd/MM HH:mm')}">04/12 10:00</td>
+                        <td>
+                            <span class="mn-estado"
+                                  th:classappend="${n.estado == 'ENVIADA'} ? 'mn-tone--ATENDIDA' : (${n.estado == 'PENDIENTE'} ? 'mn-tone--PENDIENTE' : 'mn-tone--CANCELADA')"
+                                  th:text="${n.estado}">ENVIADA</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+</body>
+</html>

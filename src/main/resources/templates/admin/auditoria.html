@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head('Auditoría')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('auditoria')}"></aside>
+
+    <main class="mn-main">
+        <header th:replace="~{fragments/panel :: topbar('Auditoría', 'Quién cambió qué y cuándo: citas, pacientes, pagos e inicios de sesión.')}"></header>
+
+        <form th:action="@{/admin/auditoria}" method="get" class="mn-card mn-filtros mb-4" role="search">
+            <div class="row g-3 align-items-end">
+                <div class="col-6 col-lg-2">
+                    <label for="desde" class="form-label">Desde</label>
+                    <input type="date" id="desde" name="desde" class="form-control" th:value="${filtro.desde}"/>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="hasta" class="form-label">Hasta</label>
+                    <input type="date" id="hasta" name="hasta" class="form-control" th:value="${filtro.hasta}"/>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="entidad" class="form-label">Entidad</label>
+                    <select id="entidad" name="entidad" class="form-select">
+                        <option value="">Todas</option>
+                        <option th:each="e : ${entidades}" th:value="${e}" th:text="${e}" th:selected="${e == filtro.entidad}">cita</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="accion" class="form-label">Acción</label>
+                    <select id="accion" name="accion" class="form-select">
+                        <option value="">Todas</option>
+                        <option th:each="a : ${acciones}" th:value="${a}" th:text="${a}" th:selected="${a == filtro.accion}">UPDATE</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="idEntidad" class="form-label">ID del registro</label>
+                    <input type="number" id="idEntidad" name="idEntidad" class="form-control" min="1" th:value="${filtro.idEntidad}"/>
+                </div>
+                <div class="col-6 col-lg-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrar</button>
+                    <a th:href="@{/admin/auditoria}" class="btn btn-light border">Limpiar</a>
+                </div>
+            </div>
+        </form>
+
+        <section class="mn-card">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title">Eventos</h2>
+                    <p class="mn-card__subtitle" th:text="${resultado.totalElementos} + ' eventos'">0 eventos</p>
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(resultado.contenido)}" class="mn-empty">
+                <i class="bi bi-journal-x" aria-hidden="true"></i><span>No hay eventos para los filtros seleccionados.</span>
+            </div>
+            <div class="table-responsive" th:unless="${#lists.isEmpty(resultado.contenido)}">
+                <table class="table mn-table align-top">
+                    <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">Entidad</th>
+                        <th scope="col">Acción</th>
+                        <th scope="col">Datos</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="a : ${resultado.contenido}">
+                        <td class="text-nowrap" th:text="${#temporals.format(a.fecha, 'dd/MM/yyyy HH:mm:ss')}">04/12/2026 10:00:00</td>
+                        <td th:text="${a.usuario}">Ana Martínez Soto</td>
+                        <td class="text-nowrap">
+                            <a th:if="${a.entidad == 'cita'}" class="mn-link" th:href="@{/citas/{id}(id=${a.idEntidad})}"
+                               th:text="|cita #${a.idEntidad}|">cita #1</a>
+                            <a th:if="${a.entidad == 'paciente'}" class="mn-link" th:href="@{/pacientes/{id}(id=${a.idEntidad})}"
+                               th:text="|paciente #${a.idEntidad}|">paciente #1</a>
+                            <span th:unless="${a.entidad == 'cita' or a.entidad == 'paciente'}" th:text="|${a.entidad} #${a.idEntidad}|">pago #1</span>
+                        </td>
+                        <td><span class="mn-estado mn-tone--neutral" th:text="${a.accion}">UPDATE</span></td>
+                        <td class="small">
+                            <details th:if="${a.valorAnterior != null or a.valorNuevo != null}">
+                                <summary>Ver valores</summary>
+                                <div th:if="${a.valorAnterior}"><strong>Antes:</strong> <code class="text-break" th:text="${a.valorAnterior}">{}</code></div>
+                                <div th:if="${a.valorNuevo}"><strong>Después:</strong> <code class="text-break" th:text="${a.valorNuevo}">{}</code></div>
+                            </details>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mn-card__footer d-flex flex-wrap align-items-center justify-content-between gap-2"
+                 th:if="${resultado.totalPaginas > 1}">
+                <span th:text="|Mostrando ${resultado.desde()} - ${resultado.hasta()} de ${resultado.totalElementos}|">Mostrando</span>
+                <nav aria-label="Paginación de auditoría">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item" th:each="n : ${resultado.paginas()}" th:classappend="${n == resultado.pagina} ? 'active'">
+                            <a class="page-link" th:text="${n}"
+                               th:href="@{/admin/auditoria(desde=${filtro.desde}, hasta=${filtro.hasta}, entidad=${filtro.entidad}, accion=${filtro.accion}, idEntidad=${filtro.idEntidad}, pagina=${n})}">1</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+</body>
+</html>

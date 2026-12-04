@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 import java.time.*;
 @Controller
 @RequestMapping("/agenda")
@@ -16,8 +18,25 @@ public class AgendaController {
     private final AgendaService agenda;
     private final AccesoPsicologoService acceso;
     private final UsuarioSesionService sesiones;
+    private final CitaService citas;
     private final Clock reloj;
-    public AgendaController(AgendaService agenda,AccesoPsicologoService acceso,UsuarioSesionService sesiones,Clock reloj) {this.agenda=agenda;this.acceso=acceso;this.sesiones=sesiones;this.reloj=reloj;}
+    public AgendaController(AgendaService agenda,AccesoPsicologoService acceso,UsuarioSesionService sesiones,CitaService citas,Clock reloj) {this.agenda=agenda;this.acceso=acceso;this.sesiones=sesiones;this.citas=citas;this.reloj=reloj;}
+
+    @PostMapping("/citas/{id}/atencion")
+    public String registrarAtencion(@PathVariable Long id,@RequestParam("asistio") boolean asistio,
+            @RequestParam(value="observacion",required=false) String observacion,
+            @RequestParam(value="fecha",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(value="vista",defaultValue="dia") String vista,
+            Authentication auth,RedirectAttributes redirect) {
+        try {
+            citas.registrarAtencion(sesiones.requerir(auth),id,asistio,observacion);
+            redirect.addFlashAttribute("exito",asistio?"Atención registrada.":"Inasistencia registrada.");
+        } catch(ValidacionCitaException e) {
+            redirect.addFlashAttribute("error",e.getErrores().values().iterator().next());
+        }
+        return "redirect:"+UriComponentsBuilder.fromPath("/agenda").queryParamIfPresent("fecha",java.util.Optional.ofNullable(fecha))
+                .queryParam("vista","semana".equals(vista)?"semana":"dia").toUriString();
+    }
     @GetMapping
     public String consultar(@RequestParam(value="fecha",required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate fecha,
             @RequestParam(value="vista",defaultValue="dia")String vista,@RequestParam(value="psicologoId",required=false)Long psicologoId,
@@ -31,6 +50,7 @@ public class AgendaController {
         model.addAttribute("anterior",dia.minusDays(vista.equals("semana")?7:1));model.addAttribute("siguiente",dia.plusDays(vista.equals("semana")?7:1));
         model.addAttribute("idioma",java.util.Locale.forLanguageTag("es-PE"));
         model.addAttribute("hoy",LocalDate.now(reloj));model.addAttribute("totalCitas",dias.stream().mapToInt(d->d.citas().size()).sum());
+        model.addAttribute("ahora",LocalDateTime.now(reloj));
         return "agenda/index";
     }
 }

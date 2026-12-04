@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head('Reprogramar cita')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('citas')}"></aside>
+
+    <main class="mn-main" th:with="c=${vista.cita}">
+        <a th:href="@{/citas/{id}(id=${c.id})}" class="mn-link d-inline-flex align-items-center gap-1 mb-2">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la cita
+        </a>
+        <header th:replace="~{fragments/panel :: topbar('Reprogramar cita #' + ${c.id}, 'Elige el nuevo horario. La cita actual quedará como reprogramada y se creará una nueva.')}"></header>
+
+        <form id="formCita" th:action="@{/citas/{id}/reprogramar(id=${c.id})}" method="post" th:object="${reprogramacion}"
+              th:attr="data-disponibilidad=@{/api/disponibilidad}"
+              class="mn-card mn-formulario" novalidate>
+            <input type="hidden" name="idPsicologo" th:value="${c.idPsicologo}"/>
+            <div class="mn-card__body">
+                <div th:if="${#fields.hasErrors('*')}" class="alert alert-danger d-flex gap-2" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <div>
+                        <span>Revisa los campos marcados.</span>
+                        <span class="d-block" th:each="error : ${#fields.globalErrors()}" th:text="${error}">Error general</span>
+                    </div>
+                </div>
+
+                <h2 class="mn-form-seccion">Horario actual</h2>
+                <dl class="mn-datos mb-4">
+                    <dt>Paciente</dt>
+                    <dd th:text="${c.paciente}">María González Pérez</dd>
+                    <dt>Psicólogo</dt>
+                    <dd th:text="${c.psicologo}">Diego Ramos Chávez</dd>
+                    <dt>Fecha y hora</dt>
+                    <dd th:text="|${#temporals.format(c.fecha, 'dd/MM/yyyy')} ${#temporals.format(c.horaInicio, 'HH:mm')} – ${#temporals.format(c.horaFin, 'HH:mm')}|">02/11/2026 09:00 – 10:00</dd>
+                    <dt>Estado</dt>
+                    <dd th:text="${c.estadoNombre}">Confirmada</dd>
+                </dl>
+
+                <h2 class="mn-form-seccion">Nuevo horario</h2>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label for="fecha" class="form-label">Fecha <span class="text-danger" aria-hidden="true">*</span></label>
+                        <input type="date" class="form-control" th:field="*{fecha}" th:errorclass="is-invalid"
+                               th:min="${hoy}" required/>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('fecha')}" th:errors="*{fecha}">Error</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="modalidad" class="form-label">Modalidad <span class="text-danger" aria-hidden="true">*</span></label>
+                        <select class="form-select" th:field="*{modalidad}" th:errorclass="is-invalid" required>
+                            <option value="PRESENCIAL">Presencial</option>
+                            <option value="VIRTUAL">Virtual</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label for="horaInicio" class="form-label">Inicio <span class="text-danger" aria-hidden="true">*</span></label>
+                        <input type="time" class="form-control" th:field="*{horaInicio}" th:errorclass="is-invalid" step="60" required/>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label for="horaFin" class="form-label">Fin <span class="text-danger" aria-hidden="true">*</span></label>
+                        <input type="time" class="form-control" th:field="*{horaFin}" th:errorclass="is-invalid" step="60" required/>
+                    </div>
+                    <div class="col-12" th:if="${#fields.hasErrors('horaInicio') or #fields.hasErrors('horaFin')}">
+                        <div class="text-danger small" th:each="error : ${#fields.errors('horaInicio')}" th:text="${error}">Error</div>
+                        <div class="text-danger small" th:each="error : ${#fields.errors('horaFin')}" th:text="${error}">Error</div>
+                    </div>
+                </div>
+                <div class="mb-4" aria-live="polite">
+                    <span class="form-label d-block">Horarios libres del psicólogo</span>
+                    <div id="disponibilidad" class="d-flex flex-wrap gap-2 align-items-center">
+                        <span class="form-text m-0">Selecciona fecha y modalidad para ver sus horarios libres.</span>
+                    </div>
+                    <div class="form-text">El horario actual aún figura ocupado; al guardar se libera y se valida el nuevo.</div>
+                </div>
+
+                <h2 class="mn-form-seccion">Motivo</h2>
+                <label for="motivo" class="form-label">Motivo de la reprogramación <span class="text-danger" aria-hidden="true">*</span></label>
+                <input type="text" class="form-control" th:field="*{motivo}" th:errorclass="is-invalid"
+                       minlength="5" maxlength="250" placeholder="Ej. El paciente solicitó otro día" autocomplete="off" required/>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('motivo')}" th:errors="*{motivo}">Error</div>
+            </div>
+            <div class="mn-card__footer d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <span><i class="bi bi-clock-history" aria-hidden="true"></i> Ambas citas conservan el historial del cambio.</span>
+                <div class="d-flex gap-2">
+                    <a th:href="@{/citas/{id}(id=${c.id})}" class="btn btn-light border">Volver</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Reprogramar
+                    </button>
+                </div>
+            </div>
+        </form>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+<script th:src="@{/js/citas.js}"></script>
+</body>
+</html>

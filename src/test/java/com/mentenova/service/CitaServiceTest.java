@@ -6,8 +6,11 @@ import com.mentenova.dto.cita.RegistrarCitaDTO;
 import com.mentenova.dto.reporte.OpcionDTO;
 import com.mentenova.entity.Cita;
 import com.mentenova.entity.Modalidad;
+import com.mentenova.monitoreo.MetricasNegocio;
 import com.mentenova.repository.CitaConsultaRepository;
 import com.mentenova.repository.CitaRepository;
+import com.mentenova.repository.PagoRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,13 +58,20 @@ class CitaServiceTest {
     @Mock
     private DisponibilidadService disponibilidad;
 
+    @Mock
+    private PagoRepository pagos;
+
+    @Mock
+    private AccesoPsicologoService acceso;
+
     private CitaService servicio;
 
     @BeforeEach
     void crearServicio() {
         // 30/10/2026 a las 10:00 en Lima.
         Clock reloj = Clock.fixed(Instant.parse("2026-10-30T15:00:00Z"), ZoneId.of("America/Lima"));
-        servicio = new CitaService(citas, consultas, disponibilidad, reloj);
+        servicio = new CitaService(citas, consultas, disponibilidad, pagos, acceso,
+                new MetricasNegocio(new SimpleMeterRegistry()), reloj);
     }
 
     @Test

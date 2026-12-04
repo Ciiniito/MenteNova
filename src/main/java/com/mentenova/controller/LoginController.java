@@ -13,7 +13,7 @@ public class LoginController {
                         @RequestParam(value = "logout", required = false) String logout,
                         Model model) {
         if (error != null) {
-            model.addAttribute("error", "Correo o contraseña incorrectos.");
+            model.addAttribute("error", "Correo o contraseña incorrectos. Tras varios intentos fallidos el acceso se bloquea unos minutos.");
         }
         if (logout != null) {
             model.addAttribute("logout", "Has cerrado sesión correctamente.");

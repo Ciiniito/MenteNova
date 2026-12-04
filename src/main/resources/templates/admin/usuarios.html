@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head('Usuarios')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('usuarios')}"></aside>
+
+    <main class="mn-main">
+        <header th:replace="~{fragments/panel :: topbar('Usuarios', 'Cuentas del personal y de los pacientes: altas, roles, activación y contraseñas.')}"></header>
+
+        <div th:if="${exito}" class="alert alert-success d-flex align-items-center gap-2" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i><span th:text="${exito}">Usuario creado.</span>
+        </div>
+        <div th:if="${error}" class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i><span th:text="${error}">No se pudo completar la acción.</span>
+        </div>
+
+        <form th:action="@{/admin/usuarios}" method="get" class="mn-card mn-filtros mb-4" role="search">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-lg-4">
+                    <label for="q" class="form-label">Buscar</label>
+                    <input type="search" id="q" name="q" class="form-control" maxlength="100"
+                           placeholder="Nombre, apellido o correo" th:value="${q}"/>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="rol" class="form-label">Rol</label>
+                    <select id="rol" name="rol" class="form-select">
+                        <option value="">Todos</option>
+                        <option th:each="r : ${roles}" th:value="${r.valor}" th:text="${r.etiqueta}" th:selected="${r.valor == rol}">Administrador</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="estado" class="form-label">Estado</label>
+                    <select id="estado" name="estado" class="form-select">
+                        <option value="TODOS" th:selected="${estado == 'TODOS'}">Todos</option>
+                        <option value="ACTIVOS" th:selected="${estado == 'ACTIVOS'}">Activos</option>
+                        <option value="INACTIVOS" th:selected="${estado == 'INACTIVOS'}">Inactivos</option>
+                    </select>
+                </div>
+                <div class="col-12 col-lg-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill"><i class="bi bi-search" aria-hidden="true"></i> Buscar</button>
+                    <a th:href="@{/admin/usuarios}" class="btn btn-light border">Limpiar</a>
+                    <a th:href="@{/admin/usuarios/nuevo}" class="btn btn-success text-nowrap"><i class="bi bi-person-plus" aria-hidden="true"></i> Nuevo usuario</a>
+                </div>
+            </div>
+        </form>
+
+        <section class="mn-card">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title">Cuentas</h2>
+                    <p class="mn-card__subtitle" th:text="${resultado.totalElementos} + ' usuarios'">0 usuarios</p>
+                </div>
+                <a th:href="@{/admin/roles}" class="mn-link">Ver roles y permisos</a>
+            </div>
+            <div th:if="${#lists.isEmpty(resultado.contenido)}" class="mn-empty">
+                <i class="bi bi-people" aria-hidden="true"></i><span>No hay usuarios para los filtros seleccionados.</span>
+            </div>
+            <div class="table-responsive" th:unless="${#lists.isEmpty(resultado.contenido)}">
+                <table class="table mn-table align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">Correo</th>
+                        <th scope="col">Rol</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Alta</th>
+                        <th scope="col" class="text-end">Acciones</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="u : ${resultado.contenido}">
+                        <td>
+                            <span class="fw-semibold" th:text="${u.nombreCompleto}">Rosa Huamán Quispe</span>
+                            <span th:if="${u.propio}" class="mn-estado mn-tone--primary ms-1">Tú</span>
+                        </td>
+                        <td th:text="${u.correo}">rosa@demo.pe</td>
+                        <td th:text="${u.etiquetaRol()}">Recepcionista</td>
+                        <td>
+                            <span class="mn-estado" th:classappend="${u.activo} ? 'mn-tone--CONFIRMADA' : 'mn-tone--neutral'"
+                                  th:text="${u.activo} ? 'Activo' : 'Inactivo'">Activo</span>
+                            <span th:if="${u.bloqueado}" class="mn-estado mn-tone--CANCELADA ms-1"
+                                  th:title="|Bloqueado ${minutosBloqueo} minutos por ${maxIntentos} intentos fallidos|">Bloqueado</span>
+                        </td>
+                        <td class="text-nowrap" th:text="${#temporals.format(u.fechaCreacion, 'dd/MM/yyyy')}">01/10/2026</td>
+                        <td class="text-end">
+                            <a th:href="@{/admin/usuarios/{id}/editar(id=${u.id})}" class="btn btn-sm btn-light border">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Gestionar
+                            </a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mn-card__footer d-flex flex-wrap align-items-center justify-content-between gap-2"
+                 th:if="${resultado.totalPaginas > 1}">
+                <span th:text="|Mostrando ${resultado.desde()} - ${resultado.hasta()} de ${resultado.totalElementos}|">Mostrando</span>
+                <nav aria-label="Paginación de usuarios">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item" th:each="n : ${resultado.paginas()}" th:classappend="${n == resultado.pagina} ? 'active'">
+                            <a class="page-link" th:text="${n}"
+                               th:href="@{/admin/usuarios(q=${q}, rol=${rol}, estado=${estado}, pagina=${n})}">1</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+</body>
+</html>

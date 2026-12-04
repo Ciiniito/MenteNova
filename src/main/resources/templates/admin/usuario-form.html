@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head(${idUsuario == null} ? 'Nuevo usuario' : 'Gestionar usuario')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('usuarios')}"></aside>
+
+    <main class="mn-main">
+        <a th:href="@{/admin/usuarios}" class="mn-link d-inline-flex align-items-center gap-1 mb-2">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a usuarios
+        </a>
+        <th:block th:if="${idUsuario == null}">
+            <header th:replace="~{fragments/panel :: topbar('Nuevo usuario', 'Alta de personal administrativo. Los psicólogos se registran en el módulo Psicólogos.')}"></header>
+        </th:block>
+        <th:block th:if="${idUsuario != null}">
+            <header th:replace="~{fragments/panel :: topbar('Gestionar usuario', 'Datos, rol y acceso de la cuenta.')}"></header>
+        </th:block>
+
+        <div class="row g-4">
+            <div th:class="${idUsuario == null} ? 'col-12 col-xl-8' : 'col-12 col-xl-7'">
+                <form th:action="${idUsuario == null} ? @{/admin/usuarios} : @{/admin/usuarios/{id}(id=${idUsuario})}"
+                      method="post" th:object="${usuario}" class="mn-card mn-formulario" novalidate autocomplete="off">
+                    <div class="mn-card__body">
+                        <div th:if="${#fields.hasErrors('*')}" class="alert alert-danger d-flex gap-2" role="alert">
+                            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                            <div>
+                                <span>Revisa los campos marcados.</span>
+                                <span class="d-block" th:each="error : ${#fields.globalErrors()}" th:text="${error}">Error general</span>
+                            </div>
+                        </div>
+
+                        <h2 class="mn-form-seccion">Datos de la cuenta</h2>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="nombres" class="form-label">Nombres <span class="text-danger" aria-hidden="true">*</span></label>
+                                <input type="text" class="form-control" th:field="*{nombres}" th:errorclass="is-invalid" maxlength="80" required/>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('nombres')}" th:errors="*{nombres}">Error</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="apellidos" class="form-label">Apellidos <span class="text-danger" aria-hidden="true">*</span></label>
+                                <input type="text" class="form-control" th:field="*{apellidos}" th:errorclass="is-invalid" maxlength="100" required/>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('apellidos')}" th:errors="*{apellidos}">Error</div>
+                            </div>
+                            <div class="col-md-7">
+                                <label for="correo" class="form-label">Correo (usuario de ingreso) <span class="text-danger" aria-hidden="true">*</span></label>
+                                <input type="email" class="form-control" th:field="*{correo}" th:errorclass="is-invalid" maxlength="254" required/>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('correo')}" th:errors="*{correo}">Error</div>
+                            </div>
+                            <div class="col-md-5">
+                                <label for="telefono" class="form-label">Teléfono</label>
+                                <input type="tel" class="form-control" th:field="*{telefono}" th:errorclass="is-invalid" maxlength="20"/>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('telefono')}" th:errors="*{telefono}">Error</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="rol" class="form-label">Rol <span class="text-danger" aria-hidden="true">*</span></label>
+                                <select th:if="${rolEditable}" class="form-select" th:field="*{rol}" th:errorclass="is-invalid" required>
+                                    <option th:each="r : ${rolesAsignables}" th:value="${r.valor}" th:text="${r.etiqueta}">Recepcionista</option>
+                                </select>
+                                <th:block th:unless="${rolEditable}">
+                                    <input type="text" id="rol" class="form-control" disabled
+                                           th:value="${fila.etiquetaRol()}"/>
+                                    <div class="form-text">Este rol está ligado a su ficha de psicólogo o paciente y se gestiona en ese módulo.</div>
+                                </th:block>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('rol')}" th:errors="*{rol}">Error</div>
+                            </div>
+                            <div class="col-md-6" th:if="${idUsuario == null}">
+                                <label for="password" class="form-label">Contraseña inicial <span class="text-danger" aria-hidden="true">*</span></label>
+                                <input type="password" class="form-control" id="password" name="password" th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
+                                       minlength="8" maxlength="72" autocomplete="new-password" required/>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Error</div>
+                                <div class="form-text">De 8 a 72 caracteres, con letras y números. Se guarda cifrada.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mn-card__footer d-flex justify-content-end gap-2">
+                        <a th:href="@{/admin/usuarios}" class="btn btn-light border">Cancelar</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i>
+                            <span th:text="${idUsuario == null} ? 'Crear usuario' : 'Guardar cambios'">Guardar</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="col-12 col-xl-5" th:if="${idUsuario != null}">
+                <section class="mn-card">
+                    <div class="mn-card__header">
+                        <div>
+                            <h2 class="mn-card__title">Acceso</h2>
+                            <p class="mn-card__subtitle">
+                                <span class="mn-estado" th:classappend="${fila.activo} ? 'mn-tone--CONFIRMADA' : 'mn-tone--neutral'"
+                                      th:text="${fila.activo} ? 'Activo' : 'Inactivo'">Activo</span>
+                                <span th:if="${fila.bloqueado}" class="mn-estado mn-tone--CANCELADA ms-1">Bloqueado por intentos fallidos</span>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="mn-card__body d-grid gap-3">
+                        <form th:if="${fila.bloqueado}" th:action="@{/admin/usuarios/{id}/desbloquear(id=${idUsuario})}" method="post">
+                            <button type="submit" class="btn btn-outline-primary w-100">
+                                <i class="bi bi-unlock" aria-hidden="true"></i> Quitar bloqueo de inicio de sesión
+                            </button>
+                        </form>
+
+                        <details class="border rounded p-3">
+                            <summary class="fw-semibold">Restablecer contraseña</summary>
+                            <form th:action="@{/admin/usuarios/{id}/clave(id=${idUsuario})}" method="post" class="mt-3" autocomplete="off">
+                                <label for="nuevaClave" class="form-label">Nueva contraseña</label>
+                                <input type="password" id="nuevaClave" name="password" class="form-control mb-2"
+                                       minlength="8" maxlength="72" autocomplete="new-password" required/>
+                                <p class="form-text mt-0">De 8 a 72 caracteres, con letras y números. Entrégala al usuario por un medio seguro.</p>
+                                <button type="submit" class="btn btn-primary w-100"
+                                        onclick="return confirm('¿Cambiar la contraseña de este usuario?');">
+                                    <i class="bi bi-key" aria-hidden="true"></i> Restablecer contraseña
+                                </button>
+                            </form>
+                        </details>
+
+                        <form th:if="${fila.activo and !fila.propio}" th:action="@{/admin/usuarios/{id}/estado(id=${idUsuario})}" method="post">
+                            <input type="hidden" name="activo" value="false"/>
+                            <button type="submit" class="btn btn-outline-danger w-100"
+                                    onclick="return confirm('El usuario no podrá iniciar sesión. ¿Desactivar la cuenta?');">
+                                <i class="bi bi-person-slash" aria-hidden="true"></i> Desactivar cuenta
+                            </button>
+                        </form>
+                        <p th:if="${fila.activo and fila.propio}" class="form-text m-0">
+                            Es tu propia cuenta: no puedes desactivarla ni cambiar tu rol.
+                        </p>
+                        <form th:unless="${fila.activo}" th:action="@{/admin/usuarios/{id}/estado(id=${idUsuario})}" method="post">
+                            <input type="hidden" name="activo" value="true"/>
+                            <button type="submit" class="btn btn-outline-success w-100">
+                                <i class="bi bi-person-check" aria-hidden="true"></i> Activar cuenta
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+</body>
+</html>

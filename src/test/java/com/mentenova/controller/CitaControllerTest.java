@@ -9,6 +9,7 @@ import com.mentenova.entity.Modalidad;
 import com.mentenova.security.MethodSecurityConfig;
 import com.mentenova.security.SecurityConfig;
 import com.mentenova.service.CitaService;
+import com.mentenova.service.PagoService;
 import com.mentenova.service.UsuarioSesionService;
 import com.mentenova.service.ValidacionCitaException;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +53,9 @@ class CitaControllerTest {
 
     @MockBean
     private CitaService citaService;
+
+    @MockBean
+    private PagoService pagoService;
 
     @MockBean
     private UsuarioSesionService usuarioSesionService;

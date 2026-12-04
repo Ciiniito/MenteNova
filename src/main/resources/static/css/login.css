@@ -12,14 +12,57 @@
     min-height: 40vh;
 }
 
+.login-brand {
+    text-align: center;
+}
+
+@media (min-width: 768px) {
+    .login-brand {
+        flex: 0 0 55%;
+        max-width: 55%;
+    }
+}
+
 .login-brand .logo-img {
-    width: 120px;
+    width: 260px;
+    max-width: 70%;
     height: auto;
-    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+    border-radius: 1rem;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.25));
+}
+
+.login-brand .brand-descripcion {
+    max-width: 26rem;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    opacity: 0.92;
+    text-wrap: balance;
+}
+
+.auth-card .auth-encabezado {
+    padding: 2rem 1.5rem 0.5rem;
+}
+
+.auth-card .btn-ojo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    background-color: #fff;
+    border-color: #dee2e6;
+    color: #495057;
+}
+
+.auth-card .btn-ojo:hover,
+.auth-card .btn-ojo:focus-visible {
+    background-color: #f1f3f5;
+    border-color: #dee2e6;
+    color: #0d6efd;
 }
 
 .auth-card {
     background: #ffffff;
+    overflow: hidden;
     border: 1px solid #dee2e6;
     border-radius: 0.75rem;
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1);
@@ -60,7 +103,7 @@
     }
 
     .login-brand .logo-img {
-        width: 100px;
+        width: 150px;
     }
 
     .login-brand h1 {

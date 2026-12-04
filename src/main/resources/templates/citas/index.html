@@ -82,6 +82,7 @@
                         <th scope="col">Psicólogo</th>
                         <th scope="col">Modalidad</th>
                         <th scope="col">Estado</th>
+                        <th scope="col"><span class="visually-hidden">Acciones</span></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -100,6 +101,12 @@
                         <td>
                             <span class="mn-estado" th:classappend="'mn-tone--' + ${c.estadoCodigo}"
                                   th:text="${c.estadoNombre}">Pendiente</span>
+                        </td>
+                        <td class="text-end">
+                            <a th:href="@{/citas/{id}(id=${c.id})}" class="btn btn-sm btn-light border"
+                               th:attr="aria-label='Ver la cita de ' + ${c.paciente}">
+                                <i class="bi bi-eye" aria-hidden="true"></i> Ver
+                            </a>
                         </td>
                     </tr>
                     </tbody>

@@ -1,91 +1,111 @@
 # MenteNova - Sistema de Gestión de Citas
 
-Sistema web de gestión de citas para el Centro Psicológico MenteNova (APF2 - Curso Integrador I).
+Sistema web de gestión administrativa de citas para el Centro Psicológico MenteNova (Curso Integrador I).
+No guarda datos clínicos: solo agenda, pagos y trazabilidad.
 
-## Stack tecnológico (Alternativa 1 seleccionada en el APF2)
+## Stack tecnológico
 
 | Capa | Tecnología |
 |------|------------|
 | Backend | Java 17, Spring Boot 3.2.5, Spring MVC |
-| Seguridad | Spring Security (form-based login, BCrypt) |
+| Seguridad | Spring Security (login por formulario, BCrypt, roles, CSRF) |
 | Vistas | Thymeleaf + Bootstrap 5.3 |
-| Persistencia | Spring Data JPA / Hibernate |
-| Base de datos | PostgreSQL |
+| Persistencia | Spring Data JPA / Hibernate y `NamedParameterJdbcTemplate` |
+| Base de datos | PostgreSQL 15 o superior |
+| Monitoreo | Spring Boot Actuator, Micrometer, Logback |
+| Pruebas | JUnit 5, Mockito, MockMvc, JaCoCo |
 
-## Estructura del proyecto
+## Módulos
 
+| Módulo | Ruta | Roles |
+|---|---|---|
+| Dashboard | `/dashboard` | Administrador, Recepcionista |
+| Agenda (día y semana, registro de asistencia) | `/agenda` | Administrador, Recepcionista, Psicólogo (solo la suya) |
+| Citas (crear, confirmar, reprogramar, cancelar, historial) | `/citas` | Administrador, Recepcionista |
+| Pagos (registrar, cobrar, anular) | `/pagos` | Administrador, Recepcionista (anular: Administrador) |
+| Pacientes | `/pacientes` | Administrador, Recepcionista |
+| Psicólogos, especialidades, disponibilidad y excepciones | `/psicologos` | Administrador (consulta: Recepcionista) |
+| Reportes (citas, inasistencias, ingresos) | `/reportes` | Administrador, Recepcionista (ingresos: Administrador) |
+| Usuarios, roles y permisos | `/admin/usuarios`, `/admin/roles` | Administrador |
+| Monitoreo y tareas programadas | `/admin/sistema` | Administrador |
+| Auditoría | `/admin/auditoria` | Administrador |
+| Portal del paciente | `/mis-citas` | Paciente |
+
+## Requisitos
+
+- JDK 17 o superior.
+- PostgreSQL 15 o superior.
+- Maven no hace falta: el proyecto incluye el *wrapper* (`mvnw.cmd` / `mvnw`).
+
+## Puesta en marcha local (Windows)
+
+```powershell
+# 1. Crea la base, el usuario de la aplicación, las tablas y los datos demo
+.\database\actualizar_base_local.ps1 -ClavePostgres <clave del usuario postgres>
+
+# 2. Compila y ejecuta
+.\mvnw.cmd clean package -DskipTests
+java -jar target\mentenova-1.0.0.jar
 ```
-mentenova/
-├── pom.xml
-├── src/
-│   ├── main/
-│   │   ├── java/com/mentenova/
-│   │   │   ├── MenteNovaApplication.java
-│   │   │   ├── controller/          (LoginController, RegistroController)
-│   │   │   ├── dto/                 (RegistroDTO)
-│   │   │   ├── entity/              (Usuario, Rol)
-│   │   │   ├── repository/          (UsuarioRepository, RolRepository)
-│   │   │   └── security/            (CustomUserDetailsService, SecurityConfig)
-│   │   └── resources/
-│   │       ├── application.properties
-│   │       ├── data.sql             (datos iniciales: roles + admin)
-│   │       ├── templates/
-│   │       │   ├── login.html
-│   │       │   └── registro.html
-│   │       └── static/
-│   │           └── css/
-│   │               └── login.css
-│   └── test/
-├── .gitignore
-└── README.md
+
+Abre `http://localhost:8080/mentenova/login`.
+
+### Usuarios de demostración (clave `Demo1234!`)
+
+| Correo | Rol |
+|---|---|
+| `admin@demo.mentenova.local` | Administrador |
+| `recepcion@demo.mentenova.local` | Recepcionista |
+| `psicologo1@demo.mentenova.local` … `psicologo4@` | Psicólogo |
+| `paciente@demo.mentenova.local` | Paciente |
+
+Solo para desarrollo: no cargues los datos demo en producción.
+
+## Pruebas
+
+```powershell
+.\mvnw.cmd test                      # 208 pruebas unitarias y de capa web
+.\database\actualizar_base_local.ps1 -BaseDatos mentenova_test -ClavePostgres <clave>   # una sola vez
+.\mvnw.cmd verify -Pintegracion      # + 43 pruebas de integración con PostgreSQL y cobertura JaCoCo
 ```
-
-## Requisitos previos
-
-- JDK 17 o superior
-- Maven 3.9+
-- PostgreSQL 15+ (el entorno ya tiene PostgreSQL 18.6 en instalación)
-- IDE: IntelliJ IDEA, Eclipse o VS Code con soporte Java
 
 ## Configuración
 
-1. Crear la base de datos en PostgreSQL:
-   ```sql
-   CREATE DATABASE mentenova;
-   CREATE USER mentenova_app WITH PASSWORD 'mentenova_app';
-   GRANT ALL PRIVILEGES ON DATABASE mentenova TO mentenova_app;
-   GRANT USAGE ON SCHEMA public TO mentenova_app;
-   GRANT CREATE ON SCHEMA public TO mentenova_app;
-   GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO mentenova_app;
-   GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO mentenova_app;
-   ```
+Todo se configura con variables de entorno (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `APP_TIMEZONE`, …).
+Sin variables se usan los valores de desarrollo local. Plantilla: [.env.example](.env.example).
 
-2. Ejecutar el script DDL completo del documento APF2 para crear tablas `rol`, `usuario`, etc.
+## Documentación
 
-3. Editar `src/main/resources/application.properties` y configurar las credenciales de PostgreSQL.
+| Documento | Contenido |
+|---|---|
+| [Docs/GUIA_DESPLIEGUE.md](Docs/GUIA_DESPLIEGUE.md) | Compilación, scripts SQL, usuario de mínimo privilegio, variables de entorno, arranque |
+| [Docs/REPORTE_PRUEBAS_Y_SEGURIDAD.md](Docs/REPORTE_PRUEBAS_Y_SEGURIDAD.md) | Resultados de pruebas y verificación de seguridad |
+| [Docs/PLAN_MONITOREO.md](Docs/PLAN_MONITOREO.md) | Logs, métricas, alertas y umbrales |
+| [Docs/MANUAL_MANTENIMIENTO.md](Docs/MANUAL_MANTENIMIENTO.md) | Tareas programadas, backups, restauración, problemas frecuentes |
+| [Docs/API_DISPONIBILIDAD.md](Docs/API_DISPONIBILIDAD.md) | Contrato del módulo de disponibilidad |
+| [database/README.md](database/README.md) | Scripts de base de datos |
+| [scripts/README.md](scripts/README.md) | Scripts de backup y restauración |
 
-4. Colocar la imagen `logo-MenteNova.jpg` en:
-   `src/main/resources/static/images/logo-MenteNova.jpg`
-   (la imagen original está en `Imagen MenteNova/logo-MenteNova.jpg` — no se movió ni modificó).
+## Estructura
 
-5. Generar un hash BCrypt real para el usuario administrador y reemplazarlo en `data.sql`.
-
-6. Ejecutar la aplicación:
-   ```bash
-   mvn spring-boot:run
-   ```
-
-7. Acceder a: `http://localhost:8080/mentenova/login`
-
-## Usuario por defecto (desarrollo)
-
-| Campo | Valor |
-|-------|-------|
-| Correo | `admin@mentenova.local` |
-| Contraseña | `Admin1234!` |
-| Rol | ADMINISTRADOR |
-
-> **Nota:** Reemplazar el `password_hash` en `data.sql` con un hash BCrypt real generado por la aplicación antes de usar en cualquier entorno que no sea desarrollo local.
+```
+MenteNova/
+├── pom.xml, mvnw, mvnw.cmd
+├── database/            esquema, cambios numerados, datos demo, permisos de producción
+├── scripts/             backup, restauración y programación
+├── Docs/                documentación
+└── src/
+    ├── main/java/com/mentenova/
+    │   ├── controller/  pantallas y API
+    │   ├── service/     reglas de negocio
+    │   ├── repository/  consultas JPA y SQL
+    │   ├── security/    configuración de acceso y eventos de seguridad
+    │   ├── monitoreo/   métricas, salud y registro de peticiones
+    │   ├── tareas/      tareas programadas
+    │   └── dto/, entity/, config/, util/
+    ├── main/resources/  plantillas, estáticos, application*.properties, logback-spring.xml
+    └── test/            pruebas unitarias (*Test) y de integración (*IT)
+```
 
 ## Créditos
 

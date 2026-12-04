@@ -1,14 +1,22 @@
 package com.mentenova.repository;
 
+import com.mentenova.dto.cita.AtencionDTO;
 import com.mentenova.dto.cita.CitaDTO;
+import com.mentenova.dto.cita.CitaDetalleDTO;
+import com.mentenova.dto.cita.CitaEstadoDTO;
+import com.mentenova.dto.cita.EventoHistorialDTO;
 import com.mentenova.dto.cita.FiltroCitaDTO;
+import com.mentenova.dto.cita.HistorialCitaDTO;
 import com.mentenova.dto.paciente.FormatoPaciente;
 import com.mentenova.dto.reporte.OpcionDTO;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,10 +36,14 @@ public class CitaConsultaRepository {
             JOIN estado_cita ec ON ec.id_estado_cita = c.id_estado_cita
             """;
 
-    private final NamedParameterJdbcTemplate jdbc;
+    private static final String CORREO_SISTEMA = "sistema@mentenova.local";
 
-    public CitaConsultaRepository(NamedParameterJdbcTemplate jdbc) {
+    private final NamedParameterJdbcTemplate jdbc;
+    private final String zona;
+
+    public CitaConsultaRepository(NamedParameterJdbcTemplate jdbc, Clock reloj) {
         this.jdbc = jdbc;
+        this.zona = reloj.getZone().getId();
     }
 
     public long contar(FiltroCitaDTO filtro) {
@@ -144,6 +156,163 @@ public class CitaConsultaRepository {
     public void registrarUsuarioAuditoria(Long idUsuario) {
         jdbc.queryForObject("SELECT set_config('app.user_id', :idUsuario, true)",
                 new MapSqlParameterSource("idUsuario", String.valueOf(idUsuario)), String.class);
+    }
+
+    private static final String SELECT_CITA_ESTADO = """
+            SELECT c.id_cita, c.id_paciente, c.id_psicologo, c.id_estado_cita, ec.codigo,
+                   c.fecha, c.hora_inicio, c.hora_fin, c.modalidad, c.motivo_administrativo
+            FROM cita c
+            JOIN estado_cita ec ON ec.id_estado_cita = c.id_estado_cita
+            """;
+
+    private static final RowMapper<CitaEstadoDTO> CITA_ESTADO = (rs, i) -> new CitaEstadoDTO(
+            rs.getLong("id_cita"),
+            rs.getLong("id_paciente"),
+            rs.getLong("id_psicologo"),
+            rs.getShort("id_estado_cita"),
+            rs.getString("codigo"),
+            rs.getObject("fecha", LocalDate.class),
+            rs.getObject("hora_inicio", LocalTime.class),
+            rs.getObject("hora_fin", LocalTime.class),
+            rs.getString("modalidad"),
+            rs.getString("motivo_administrativo"));
+
+    public Optional<CitaEstadoDTO> bloquear(Long idCita) {
+        return jdbc.query(SELECT_CITA_ESTADO + " WHERE c.id_cita = :id FOR UPDATE OF c",
+                new MapSqlParameterSource("id", idCita), CITA_ESTADO).stream().findFirst();
+    }
+
+    public void actualizarEstado(Long idCita, Short idEstado) {
+        jdbc.update("UPDATE cita SET id_estado_cita = :idEstado WHERE id_cita = :id",
+                new MapSqlParameterSource("id", idCita).addValue("idEstado", idEstado));
+    }
+
+    public void registrarHistorial(EventoHistorialDTO evento) {
+        jdbc.update("""
+                INSERT INTO historial_cita (id_cita, id_usuario, tipo_evento, id_estado_anterior, id_estado_nuevo,
+                                            fecha_anterior, hora_anterior, fecha_nueva, hora_nueva, motivo)
+                VALUES (:idCita, :idUsuario, :tipo, :anterior, :nuevo,
+                        :fechaAnterior, :horaAnterior, :fechaNueva, :horaNueva, :motivo)
+                """, new MapSqlParameterSource("idCita", evento.idCita())
+                .addValue("idUsuario", evento.idUsuario())
+                .addValue("tipo", evento.tipoEvento())
+                .addValue("anterior", evento.idEstadoAnterior())
+                .addValue("nuevo", evento.idEstadoNuevo())
+                .addValue("fechaAnterior", evento.fechaAnterior())
+                .addValue("horaAnterior", evento.horaAnterior())
+                .addValue("fechaNueva", evento.fechaNueva())
+                .addValue("horaNueva", evento.horaNueva())
+                .addValue("motivo", evento.motivo()));
+    }
+
+    public Optional<CitaDetalleDTO> detalle(Long idCita) {
+        return jdbc.query("""
+                SELECT c.id_cita, c.fecha, c.hora_inicio, c.hora_fin, c.modalidad,
+                       c.motivo_administrativo, c.observacion,
+                       pa.id_paciente, pa.nombres AS paciente_nombres, pa.apellidos AS paciente_apellidos,
+                       pa.tipo_documento, pa.numero_documento,
+                       ps.id_psicologo, up.nombres || ' ' || up.apellidos AS psicologo,
+                       ec.codigo AS estado_codigo, ec.nombre AS estado_nombre,
+                       uc.nombres || ' ' || uc.apellidos AS creado_por,
+                       c.fecha_creacion AT TIME ZONE :zona AS fecha_creacion
+                """ + FROM_CITA + """
+                JOIN usuario uc ON uc.id_usuario = c.creado_por
+                WHERE c.id_cita = :id
+                """, new MapSqlParameterSource("id", idCita).addValue("zona", zona), (rs, i) -> new CitaDetalleDTO(
+                rs.getLong("id_cita"),
+                rs.getLong("id_paciente"),
+                FormatoPaciente.nombreCompleto(rs.getString("paciente_nombres"), rs.getString("paciente_apellidos")),
+                FormatoPaciente.documento(rs.getString("tipo_documento"), rs.getString("numero_documento")),
+                rs.getLong("id_psicologo"),
+                rs.getString("psicologo"),
+                rs.getObject("fecha", LocalDate.class),
+                rs.getObject("hora_inicio", LocalTime.class),
+                rs.getObject("hora_fin", LocalTime.class),
+                rs.getString("modalidad"),
+                rs.getString("estado_codigo"),
+                rs.getString("estado_nombre"),
+                rs.getString("motivo_administrativo"),
+                rs.getString("observacion"),
+                rs.getString("creado_por"),
+                rs.getObject("fecha_creacion", LocalDateTime.class))).stream().findFirst();
+    }
+
+    public List<HistorialCitaDTO> historial(Long idCita) {
+        return jdbc.query("""
+                SELECT h.fecha_evento AT TIME ZONE :zona AS fecha_evento, h.tipo_evento,
+                       ea.nombre AS estado_anterior, en.nombre AS estado_nuevo,
+                       h.fecha_anterior, h.hora_anterior, h.fecha_nueva, h.hora_nueva, h.motivo,
+                       u.nombres || ' ' || u.apellidos AS usuario
+                FROM historial_cita h
+                JOIN usuario u ON u.id_usuario = h.id_usuario
+                LEFT JOIN estado_cita ea ON ea.id_estado_cita = h.id_estado_anterior
+                LEFT JOIN estado_cita en ON en.id_estado_cita = h.id_estado_nuevo
+                WHERE h.id_cita = :id
+                ORDER BY h.fecha_evento DESC, h.id_historial DESC
+                """, new MapSqlParameterSource("id", idCita).addValue("zona", zona), (rs, i) -> new HistorialCitaDTO(
+                rs.getObject("fecha_evento", LocalDateTime.class),
+                rs.getString("tipo_evento"),
+                rs.getString("estado_anterior"),
+                rs.getString("estado_nuevo"),
+                rs.getObject("fecha_anterior", LocalDate.class),
+                rs.getObject("hora_anterior", LocalTime.class),
+                rs.getObject("fecha_nueva", LocalDate.class),
+                rs.getObject("hora_nueva", LocalTime.class),
+                rs.getString("motivo"),
+                rs.getString("usuario")));
+    }
+
+    public Optional<AtencionDTO> atencion(Long idCita) {
+        return jdbc.query("""
+                SELECT atendido, observacion_administrativa, fecha_registro AT TIME ZONE :zona AS fecha_registro
+                FROM atencion WHERE id_cita = :id
+                """, new MapSqlParameterSource("id", idCita).addValue("zona", zona), (rs, i) -> new AtencionDTO(
+                rs.getBoolean("atendido"),
+                rs.getString("observacion_administrativa"),
+                rs.getObject("fecha_registro", LocalDateTime.class))).stream().findFirst();
+    }
+
+    public void guardarAtencion(Long idCita, boolean atendido, String observacion) {
+        jdbc.update("""
+                INSERT INTO atencion (id_cita, atendido, observacion_administrativa)
+                VALUES (:id, :atendido, :observacion)
+                ON CONFLICT (id_cita) DO UPDATE
+                SET atendido = EXCLUDED.atendido,
+                    observacion_administrativa = EXCLUDED.observacion_administrativa,
+                    fecha_registro = CURRENT_TIMESTAMP
+                """, new MapSqlParameterSource("id", idCita)
+                .addValue("atendido", atendido)
+                .addValue("observacion", observacion));
+    }
+
+    public void corregirAtencion(Long idCita, boolean atendido) {
+        jdbc.update("""
+                INSERT INTO atencion (id_cita, atendido) VALUES (:id, :atendido)
+                ON CONFLICT (id_cita) DO UPDATE SET atendido = EXCLUDED.atendido, fecha_registro = CURRENT_TIMESTAMP
+                """, new MapSqlParameterSource("id", idCita).addValue("atendido", atendido));
+    }
+
+    public Optional<Long> idUsuarioSistema() {
+        return jdbc.queryForList("SELECT id_usuario FROM usuario WHERE LOWER(correo) = :correo",
+                new MapSqlParameterSource("correo", CORREO_SISTEMA), Long.class).stream().findFirst();
+    }
+
+    public List<CitaEstadoDTO> bloquearPendientesVencidas(LocalDateTime limite, int maximo) {
+        return jdbc.query(SELECT_CITA_ESTADO + """
+                 WHERE ec.codigo = 'PENDIENTE' AND (c.fecha + c.hora_fin) < :limite
+                ORDER BY c.fecha, c.hora_inicio
+                LIMIT :maximo
+                FOR UPDATE OF c SKIP LOCKED
+                """, new MapSqlParameterSource("limite", limite).addValue("maximo", maximo), CITA_ESTADO);
+    }
+
+    public long contarConfirmadasVencidas(LocalDateTime limite) {
+        Long total = jdbc.queryForObject("""
+                SELECT count(*) FROM cita c
+                JOIN estado_cita ec ON ec.id_estado_cita = c.id_estado_cita
+                WHERE ec.codigo = 'CONFIRMADA' AND (c.fecha + c.hora_fin) < :limite
+                """, new MapSqlParameterSource("limite", limite), Long.class);
+        return total == null ? 0 : total;
     }
 
     private String condiciones(FiltroCitaDTO filtro, MapSqlParameterSource params) {

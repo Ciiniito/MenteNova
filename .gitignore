@@ -48,3 +48,15 @@ out/
 
 # Spring Boot
 *.iml
+# Logs de la aplicación (rotados y comprimidos)
+logs/
+
+# Copias de seguridad locales
+backups/
+*.dump
+
+# Visual Studio (estado local del editor)
+.vs/
+
+# Clon antiguo del repositorio anidado dentro del proyecto (tiene su propio .git)
+/MenteNova/

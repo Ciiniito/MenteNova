@@ -5,6 +5,9 @@ import com.mentenova.entity.Rol;
 import com.mentenova.entity.Usuario;
 import com.mentenova.repository.RolRepository;
 import com.mentenova.repository.UsuarioRepository;
+import com.mentenova.util.Enmascarar;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,6 +24,11 @@ import java.time.LocalDateTime;
 @Controller
 @RequestMapping("/registro")
 public class RegistroController {
+
+    private static final Logger seguridad = LoggerFactory.getLogger("mentenova.seguridad");
+
+    static final String MENSAJE_REGISTRO = "Solicitud recibida. Si el correo no tenía una cuenta, ya puede iniciar sesión. "
+            + "Si ya estaba registrado, use su contraseña habitual o contacte al administrador.";
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
@@ -50,11 +58,13 @@ public class RegistroController {
             return "registro";
         }
 
+        dto.setCorreo(dto.getCorreo().strip().toLowerCase(java.util.Locale.ROOT));
+        String hash = passwordEncoder.encode(dto.getPassword());
         // Validar que el correo no exista
-        if (usuarioRepository.findByCorreo(dto.getCorreo()).isPresent()) {
-            result.rejectValue("correo", "duplicate",
-                    "Ya existe un usuario registrado con este correo.");
-            return "registro";
+        if (usuarioRepository.existsByCorreoIgnoreCase(dto.getCorreo())) {
+            seguridad.warn("Registro con un correo ya existente usuario={}", Enmascarar.correo(dto.getCorreo()));
+            redirectAttributes.addFlashAttribute("exito", MENSAJE_REGISTRO);
+            return "redirect:/login";
         }
 
         // Buscar el rol PACIENTE (rol por defecto para nuevos registros)
@@ -68,7 +78,7 @@ public class RegistroController {
         usuario.setNombres(dto.getNombres());
         usuario.setApellidos(dto.getApellidos());
         usuario.setCorreo(dto.getCorreo());
-        usuario.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
+        usuario.setPasswordHash(hash);
         usuario.setTelefono(dto.getTelefono());
         usuario.setActivo(true);
         usuario.setFechaCreacion(LocalDateTime.now());
@@ -76,8 +86,7 @@ public class RegistroController {
 
         usuarioRepository.save(usuario);
 
-        redirectAttributes.addFlashAttribute("exito",
-                "Cuenta creada exitosamente. Ya puede iniciar sesión.");
+        redirectAttributes.addFlashAttribute("exito", MENSAJE_REGISTRO);
         return "redirect:/login";
     }
 }
