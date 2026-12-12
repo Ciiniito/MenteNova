@@ -5,6 +5,7 @@
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title th:text="${titulo} + ' - MenteNova'">MenteNova</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}"/>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
           rel="stylesheet"
           integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN"
@@ -57,6 +58,11 @@
             </a>
 
             <th:block th:if="${esPersonal}">
+                <a th:if="${usuarioSesion.puedeGestionarPacientes()}" th:href="@{/citas}" class="mn-nav__link"
+                   th:classappend="${activo == 'citas'} ? 'active'"
+                   th:attr="aria-current=${activo == 'citas' ? 'page' : null}">
+                    <i class="bi bi-calendar-plus" aria-hidden="true"></i><span>Gestión de citas</span>
+                </a>
                 <a th:href="@{/agenda}" class="mn-nav__link" th:classappend="${activo == 'agenda'} ? 'active'"><i class="bi bi-calendar3" aria-hidden="true"></i><span>Agenda</span></a>
                 <th:block th:if="${usuarioSesion.rol != 'PSICOLOGO'}">
                     <a th:href="@{/pacientes}" class="mn-nav__link"
@@ -68,10 +74,11 @@
                         <i class="bi bi-person-badge" aria-hidden="true"></i><span>Psicólogos</span>
                     </a>
                     <a th:if="${usuarioSesion.esAdministrador()}" th:href="@{/especialidades}" class="mn-nav__link" th:classappend="${activo == 'especialidades'} ? 'active'"><i class="bi bi-tags" aria-hidden="true"></i><span>Especialidades</span></a>
-                    <span class="mn-nav__link disabled" aria-disabled="true">
+                    <a th:href="@{/pagos}" class="mn-nav__link"
+                       th:classappend="${activo == 'pagos'} ? 'active'"
+                       th:attr="aria-current=${activo == 'pagos' ? 'page' : null}">
                         <i class="bi bi-credit-card" aria-hidden="true"></i><span>Pagos</span>
-                        <small class="mn-nav__pronto">Pronto</small>
-                    </span>
+                    </a>
                 </th:block>
             </th:block>
 
@@ -89,6 +96,29 @@
                     <a th:href="@{/reportes/inasistencias}"
                        th:classappend="${activo == 'reportes-inasistencias'} ? 'active'">Inasistencias</a>
                 </div>
+            </th:block>
+
+            <th:block th:if="${usuarioSesion != null and usuarioSesion.esAdministrador()}">
+                <a th:href="@{/admin/usuarios}" class="mn-nav__link"
+                   th:classappend="${activo == 'usuarios'} ? 'active'"
+                   th:attr="aria-current=${activo == 'usuarios' ? 'page' : null}">
+                    <i class="bi bi-person-gear" aria-hidden="true"></i><span>Usuarios</span>
+                </a>
+                <a th:href="@{/admin/roles}" class="mn-nav__link"
+                   th:classappend="${activo == 'roles'} ? 'active'"
+                   th:attr="aria-current=${activo == 'roles' ? 'page' : null}">
+                    <i class="bi bi-shield-lock" aria-hidden="true"></i><span>Roles y permisos</span>
+                </a>
+                <a th:href="@{/admin/sistema}" class="mn-nav__link"
+                   th:classappend="${activo == 'sistema'} ? 'active'"
+                   th:attr="aria-current=${activo == 'sistema' ? 'page' : null}">
+                    <i class="bi bi-activity" aria-hidden="true"></i><span>Monitoreo y tareas</span>
+                </a>
+                <a th:href="@{/admin/auditoria}" class="mn-nav__link"
+                   th:classappend="${activo == 'auditoria'} ? 'active'"
+                   th:attr="aria-current=${activo == 'auditoria' ? 'page' : null}">
+                    <i class="bi bi-journal-check" aria-hidden="true"></i><span>Auditoría</span>
+                </a>
             </th:block>
         </nav>
 

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head('Detalle de cita')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('citas')}"></aside>
+
+    <main class="mn-main" th:with="c=${vista.cita}, a=${vista.acciones}">
+        <a th:href="@{/citas(fecha=${c.fecha})}" class="mn-link d-inline-flex align-items-center gap-1 mb-2">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la bandeja
+        </a>
+        <header th:replace="~{fragments/panel :: topbar('Cita #' + ${c.id}, 'Detalle, acciones, pagos e historial de la cita.')}"></header>
+
+        <div th:if="${exito}" class="alert alert-success d-flex align-items-center gap-2" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <span th:text="${exito}">Cita confirmada.</span>
+        </div>
+        <div th:if="${error}" class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+            <span th:text="${error}">No se pudo completar la acción.</span>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <section class="mn-card mb-4">
+                    <div class="mn-card__header">
+                        <div>
+                            <h2 class="mn-card__title">Datos de la cita</h2>
+                            <p class="mn-card__subtitle"
+                               th:text="${#temporals.format(c.fecha, 'EEEE dd/MM/yyyy', idioma)}">lunes 02/11/2026</p>
+                        </div>
+                        <span class="mn-estado" th:classappend="'mn-tone--' + ${c.estadoCodigo}">
+                            <th:block th:replace="~{fragments/panel :: icono-estado(${c.estadoCodigo})}"></th:block>
+                            <span th:text="${c.estadoNombre}">Pendiente</span>
+                        </span>
+                    </div>
+                    <div class="mn-card__body">
+                        <dl class="mn-datos">
+                            <dt>Paciente</dt>
+                            <dd>
+                                <a class="mn-link" th:href="@{/pacientes/{id}(id=${c.idPaciente})}" th:text="${c.paciente}">María González Pérez</a>
+                                <small class="d-block text-secondary" th:if="${c.documentoPaciente}" th:text="${c.documentoPaciente}">DNI 70000001</small>
+                            </dd>
+                            <dt>Psicólogo</dt>
+                            <dd th:text="${c.psicologo}">Diego Ramos Chávez</dd>
+                            <dt>Horario</dt>
+                            <dd th:text="${#temporals.format(c.horaInicio, 'HH:mm') + ' – ' + #temporals.format(c.horaFin, 'HH:mm')}">09:00 – 10:00</dd>
+                            <dt>Modalidad</dt>
+                            <dd><span th:replace="~{fragments/panel :: modalidad(${c.modalidad})}"></span></dd>
+                            <dt>Motivo administrativo</dt>
+                            <dd th:text="${c.motivoAdministrativo ?: 'Sin motivo registrado'}">Primera consulta</dd>
+                            <dt>Observación</dt>
+                            <dd th:text="${c.observacion ?: 'Sin observaciones'}">Sin observaciones</dd>
+                            <dt>Registrada por</dt>
+                            <dd>
+                                <span th:text="${c.creadoPor}">Rosa Huamán Quispe</span>
+                                <small class="d-block text-secondary" th:if="${c.fechaCreacion}"
+                                       th:text="${#temporals.format(c.fechaCreacion, 'dd/MM/yyyy HH:mm')}">01/11/2026 10:00</small>
+                            </dd>
+                            <th:block th:if="${vista.atencion != null}">
+                                <dt>Atención</dt>
+                                <dd>
+                                    <span th:text="${vista.atencion.atendido} ? 'El paciente asistió' : 'El paciente no asistió'">El paciente asistió</span>
+                                    <small class="d-block text-secondary" th:if="${vista.atencion.observacionAdministrativa}"
+                                           th:text="${vista.atencion.observacionAdministrativa}">Llegó 10 minutos tarde.</small>
+                                </dd>
+                            </th:block>
+                        </dl>
+                    </div>
+                </section>
+
+                <section class="mn-card mb-4" aria-labelledby="titulo-acciones">
+                    <div class="mn-card__header">
+                        <h2 class="mn-card__title" id="titulo-acciones">Acciones</h2>
+                    </div>
+                    <div class="mn-card__body d-grid gap-3">
+                        <p class="text-secondary mb-0"
+                           th:unless="${a.confirmar or a.reprogramar or a.cancelar or a.registrarAtencion or a.corregirAtencion}">
+                            La cita está en un estado final; no admite más cambios.
+                        </p>
+
+                        <form th:if="${a.confirmar}" th:action="@{/citas/{id}/confirmar(id=${c.id})}" method="post">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i> Confirmar cita
+                            </button>
+                        </form>
+
+                        <a th:if="${a.reprogramar}" th:href="@{/citas/{id}/reprogramar(id=${c.id})}" class="btn btn-outline-primary w-100">
+                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Reprogramar
+                        </a>
+
+                        <form th:if="${a.registrarAtencion}" th:action="@{/citas/{id}/atencion(id=${c.id})}" method="post"
+                              class="border rounded p-3">
+                            <label for="observacionAtencion" class="form-label fw-semibold">Registrar atención</label>
+                            <textarea id="observacionAtencion" name="observacion" class="form-control mb-2" rows="2"
+                                      maxlength="500" placeholder="Observación administrativa (opcional)"></textarea>
+                            <p class="form-text mt-0">Solo información administrativa: sin diagnósticos ni datos clínicos (RN07).</p>
+                            <div class="d-flex gap-2">
+                                <button type="submit" name="asistio" value="true" class="btn btn-success flex-fill">
+                                    <i class="bi bi-person-check" aria-hidden="true"></i> Asistió
+                                </button>
+                                <button type="submit" name="asistio" value="false" class="btn btn-outline-danger flex-fill">
+                                    <i class="bi bi-person-x" aria-hidden="true"></i> No asistió
+                                </button>
+                            </div>
+                        </form>
+
+                        <details th:if="${a.cancelar}" class="border rounded p-3">
+                            <summary class="fw-semibold text-danger">Cancelar cita</summary>
+                            <form th:action="@{/citas/{id}/cancelar(id=${c.id})}" method="post" class="mt-3">
+                                <label for="motivoCancelacion" class="form-label">Motivo de la cancelación</label>
+                                <textarea id="motivoCancelacion" name="motivo" class="form-control mb-2" rows="2"
+                                          minlength="5" maxlength="250" required></textarea>
+                                <button type="submit" class="btn btn-danger w-100"
+                                        onclick="return confirm('¿Confirmas la cancelación de la cita?');">
+                                    <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar cita
+                                </button>
+                            </form>
+                        </details>
+
+                        <details th:if="${a.corregirAtencion}" class="border rounded p-3">
+                            <summary class="fw-semibold">Corregir asistencia (administrador)</summary>
+                            <form th:action="@{/citas/{id}/atencion/corregir(id=${c.id})}" method="post" class="mt-3">
+                                <p class="form-text mt-0">
+                                    Una cita atendida no vuelve a pendiente ni se cancela. Solo puedes corregir un registro
+                                    equivocado de asistencia; el cambio queda en el historial con tu motivo.
+                                </p>
+                                <input type="hidden" name="asistio" th:value="${c.estadoCodigo == 'NO_ASISTIO'}"/>
+                                <label for="motivoCorreccion" class="form-label"
+                                       th:text="${c.estadoCodigo == 'NO_ASISTIO'} ? 'Cambiar a «Atendida». Motivo:' : 'Cambiar a «No asistió». Motivo:'">Motivo</label>
+                                <textarea id="motivoCorreccion" name="motivo" class="form-control mb-2" rows="2"
+                                          minlength="5" maxlength="250" required></textarea>
+                                <button type="submit" class="btn btn-outline-secondary w-100">
+                                    <i class="bi bi-pencil-square" aria-hidden="true"></i> Corregir asistencia
+                                </button>
+                            </form>
+                        </details>
+                    </div>
+                </section>
+            </div>
+
+            <div class="col-lg-7">
+                <section class="mn-card mb-4" id="pagos" aria-labelledby="titulo-pagos">
+                    <div class="mn-card__header">
+                        <div>
+                            <h2 class="mn-card__title" id="titulo-pagos">Pagos</h2>
+                            <p class="mn-card__subtitle">Un pago activo por cita. Los anulados quedan como historial.</p>
+                        </div>
+                    </div>
+                    <div class="mn-card__body">
+                        <div th:if="${errorPago}" class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+                            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                            <span th:text="${errorPago}">El monto no puede ser negativo.</span>
+                        </div>
+
+                        <p th:if="${#lists.isEmpty(vista.pagos)}" class="text-secondary">Esta cita no tiene pagos registrados.</p>
+
+                        <div class="table-responsive" th:unless="${#lists.isEmpty(vista.pagos)}">
+                            <table class="table mn-table align-middle">
+                                <thead>
+                                <tr>
+                                    <th scope="col">Monto</th>
+                                    <th scope="col">Medio</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col">Detalle</th>
+                                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="p : ${vista.pagos}">
+                                    <td class="mn-num text-nowrap" th:text="'S/ ' + ${#numbers.formatDecimal(p.monto, 1, 'COMMA', 2, 'POINT')}">S/ 150.00</td>
+                                    <td th:text="${p.medioPago}">YAPE</td>
+                                    <td>
+                                        <span class="mn-estado"
+                                              th:classappend="${p.estado == 'PAGADO'} ? 'mn-tone--ATENDIDA' : (${p.estado == 'PENDIENTE'} ? 'mn-tone--PENDIENTE' : 'mn-tone--CANCELADA')"
+                                              th:text="${p.estado}">PAGADO</span>
+                                    </td>
+                                    <td class="small">
+                                        <span th:if="${p.numeroOperacion}" class="d-block" th:text="'Op. ' + ${p.numeroOperacion}">Op. 123</span>
+                                        <span th:if="${p.fechaPago}" class="d-block"
+                                              th:text="'Cobrado el ' + ${#temporals.format(p.fechaPago, 'dd/MM/yyyy HH:mm')}">Cobrado el 02/11/2026</span>
+                                        <span class="d-block text-secondary" th:text="'Registró: ' + ${p.registradoPor}">Registró: Rosa</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <details th:if="${p.estado == 'PENDIENTE'}" class="mb-1">
+                                            <summary class="btn btn-sm btn-outline-success">Cobrar</summary>
+                                            <form th:action="@{/pagos/{id}/cobrar(id=${p.id})}" method="post" class="mt-2 d-grid gap-1">
+                                                <input type="hidden" name="idCita" th:value="${c.id}"/>
+                                                <input type="text" name="numeroOperacion" class="form-control form-control-sm"
+                                                       maxlength="50" placeholder="N.º de operación" aria-label="Número de operación"/>
+                                                <button type="submit" class="btn btn-sm btn-success">Confirmar cobro</button>
+                                            </form>
+                                        </details>
+                                        <details th:if="${a.anularPagos and p.activo()}">
+                                            <summary class="btn btn-sm btn-outline-danger">Anular</summary>
+                                            <form th:action="@{/pagos/{id}/anular(id=${p.id})}" method="post" class="mt-2 d-grid gap-1">
+                                                <input type="hidden" name="idCita" th:value="${c.id}"/>
+                                                <input type="text" name="motivo" class="form-control form-control-sm" required
+                                                       minlength="5" maxlength="250" placeholder="Motivo" aria-label="Motivo de la anulación"/>
+                                                <button type="submit" class="btn btn-sm btn-danger">Confirmar anulación</button>
+                                            </form>
+                                        </details>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <form th:if="${a.registrarPago}" th:action="@{/citas/{id}/pagos(id=${c.id})}" th:object="${pago}"
+                              method="post" class="border rounded p-3 mt-2">
+                            <h3 class="h6 fw-semibold mb-3">Registrar pago</h3>
+                            <div class="row g-2">
+                                <div class="col-sm-4">
+                                    <label for="monto" class="form-label">Monto (S/)</label>
+                                    <input type="number" th:field="*{monto}" class="form-control" min="0" step="0.01" required/>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label for="medioPago" class="form-label">Medio</label>
+                                    <select th:field="*{medioPago}" class="form-select" required>
+                                        <option value="">Selecciona</option>
+                                        <option th:each="m : ${medios}" th:value="${m.valor}" th:text="${m.etiqueta}">Yape</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label for="estado" class="form-label">Estado</label>
+                                    <select th:field="*{estado}" class="form-select">
+                                        <option value="PAGADO">Pagado</option>
+                                        <option value="PENDIENTE">Pendiente</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label for="numeroOperacion" class="form-label">N.º de operación</label>
+                                    <input type="text" th:field="*{numeroOperacion}" class="form-control" maxlength="50"/>
+                                    <div class="form-text">Obligatorio al cobrar con tarjeta, transferencia, Yape o Plin.</div>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary mt-3">
+                                <i class="bi bi-cash-coin" aria-hidden="true"></i> Registrar pago
+                            </button>
+                        </form>
+                    </div>
+                </section>
+
+                <section class="mn-card" aria-labelledby="titulo-historial">
+                    <div class="mn-card__header">
+                        <h2 class="mn-card__title" id="titulo-historial">Historial</h2>
+                    </div>
+                    <div class="mn-card__body">
+                        <p th:if="${#lists.isEmpty(vista.historial)}" class="text-secondary">Sin eventos registrados.</p>
+                        <ol class="list-unstyled mb-0" th:unless="${#lists.isEmpty(vista.historial)}">
+                            <li th:each="h : ${vista.historial}" class="border-start border-3 ps-3 pb-3">
+                                <div class="d-flex flex-wrap justify-content-between gap-2">
+                                    <strong th:switch="${h.tipoEvento}">
+                                        <span th:case="'CREADA'">Cita registrada</span>
+                                        <span th:case="'CONFIRMADA'">Confirmada</span>
+                                        <span th:case="'REPROGRAMADA'">Reprogramada</span>
+                                        <span th:case="'CANCELADA'">Cancelada</span>
+                                        <span th:case="'ATENDIDA'">Atención registrada</span>
+                                        <span th:case="'NO_ASISTIO'">Inasistencia registrada</span>
+                                        <span th:case="'CAMBIO_ESTADO'">Corrección de estado</span>
+                                        <span th:case="*" th:text="${h.tipoEvento}">Evento</span>
+                                    </strong>
+                                    <small class="text-secondary" th:text="${#temporals.format(h.fechaEvento, 'dd/MM/yyyy HH:mm')}">01/11/2026 10:00</small>
+                                </div>
+                                <small class="d-block" th:if="${h.estadoAnterior != null or h.estadoNuevo != null}"
+                                       th:text="${(h.estadoAnterior ?: '—') + ' → ' + (h.estadoNuevo ?: '—')}">Pendiente → Confirmada</small>
+                                <small class="d-block" th:if="${h.fechaAnterior != null and h.fechaNueva != null}"
+                                       th:text="|Horario: ${#temporals.format(h.fechaAnterior, 'dd/MM/yyyy')} ${#temporals.format(h.horaAnterior, 'HH:mm')} → ${#temporals.format(h.fechaNueva, 'dd/MM/yyyy')} ${#temporals.format(h.horaNueva, 'HH:mm')}|">
+                                    Horario: 02/11 09:00 → 03/11 10:00
+                                </small>
+                                <small class="d-block fst-italic" th:if="${h.motivo}" th:text="${h.motivo}">Motivo</small>
+                                <small class="d-block text-secondary" th:text="'Por ' + ${h.usuario}">Por Rosa Huamán</small>
+                            </li>
+                        </ol>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+</body>
+</html>

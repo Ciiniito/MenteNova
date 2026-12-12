@@ -2,21 +2,20 @@ package com.mentenova.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CsrfFilter;
-import org.springframework.security.web.util.matcher.AndRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,23 +33,34 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Order(1)
+    public SecurityFilterChain actuatorFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher("/actuator/**")
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .anyRequest().hasRole("ADMINISTRADOR"))
+                .httpBasic(Customizer.withDefaults())
+                .exceptionHandling(e -> e.accessDeniedHandler(new AccesoDenegadoHandler()));
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(
-                        new AndRequestMatcher(
-                                CsrfFilter.DEFAULT_CSRF_MATCHER,
-                                new OrRequestMatcher(
-                                        new AntPathRequestMatcher("/psicologos/**"),
-                                        new AntPathRequestMatcher("/especialidades/**")
-                                )
-                        )
-                ))
+                .csrf(Customizer.withDefaults())
+                .headers(headers -> headers
+                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
+                        .frameOptions(f -> f.deny()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login", "/registro/**", "/css/**", "/images/**", "/error").permitAll()
+                        .requestMatchers("/login", "/registro/**", "/css/**", "/js/**", "/images/**", "/error").permitAll()
                         .requestMatchers("/dashboard", "/dashboard/**")
                         .hasAnyRole("ADMINISTRADOR", "RECEPCIONISTA")
                         .requestMatchers("/mis-citas", "/mis-citas/**").hasRole("PACIENTE")
                         .requestMatchers("/agenda", "/agenda/**").hasAnyRole("ADMINISTRADOR", "RECEPCIONISTA", "PSICOLOGO")
+                        .requestMatchers("/citas", "/citas/**").hasAnyRole("ADMINISTRADOR", "RECEPCIONISTA")
+                        .requestMatchers("/pagos", "/pagos/**").hasAnyRole("ADMINISTRADOR", "RECEPCIONISTA")
                         .requestMatchers("/reportes/ingresos", "/reportes/ingresos/**", "/api/reportes/ingresos", "/api/reportes/ingresos/**").hasRole("ADMINISTRADOR")
                         .requestMatchers("/reportes", "/reportes/**", "/api/reportes", "/api/reportes/**").hasAnyRole("ADMINISTRADOR", "RECEPCIONISTA")
                         .requestMatchers("/mi-disponibilidad", "/psicologos/*/disponibilidad", "/psicologos/*/disponibilidad/**", "/api/disponibilidad", "/api/disponibilidad/**").hasAnyRole("ADMINISTRADOR", "RECEPCIONISTA")
@@ -60,6 +70,7 @@ public class SecurityConfig {
                         .requestMatchers("/paciente/**").hasAnyRole("ADMINISTRADOR", "RECEPCIONISTA", "PSICOLOGO", "PACIENTE")
                         .anyRequest().authenticated()
                 )
+                .exceptionHandling(e -> e.accessDeniedHandler(new AccesoDenegadoHandler()))
                 .formLogin(form -> form
                         .loginPage("/login")
                         .loginProcessingUrl("/authenticate")

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head('Pagos')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('pagos')}"></aside>
+
+    <main class="mn-main">
+        <header th:replace="~{fragments/panel :: topbar('Pagos', 'Cobros registrados por cita. Para registrar un pago, abre la cita desde Gestión de citas.')}"></header>
+
+        <form th:action="@{/pagos}" method="get" class="mn-card mn-filtros mb-4" role="search">
+            <div class="row g-3 align-items-end">
+                <div class="col-6 col-lg-2">
+                    <label for="desde" class="form-label">Registrado desde</label>
+                    <input type="date" id="desde" name="desde" class="form-control" th:value="${filtro.desde}"/>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="hasta" class="form-label">Hasta</label>
+                    <input type="date" id="hasta" name="hasta" class="form-control" th:value="${filtro.hasta}"/>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="estado" class="form-label">Estado</label>
+                    <select id="estado" name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        <option th:each="e : ${estados}" th:value="${e.valor}" th:text="${e.etiqueta}"
+                                th:selected="${e.valor == filtro.estado}">Pagado</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="medio" class="form-label">Medio</label>
+                    <select id="medio" name="medio" class="form-select">
+                        <option value="">Todos</option>
+                        <option th:each="m : ${medios}" th:value="${m.valor}" th:text="${m.etiqueta}"
+                                th:selected="${m.valor == filtro.medioPago}">Yape</option>
+                    </select>
+                </div>
+                <div class="col-12 col-lg">
+                    <label for="paciente" class="form-label">Paciente</label>
+                    <div class="mn-buscador">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" id="paciente" name="paciente" class="form-control" th:value="${paciente}"
+                               placeholder="Nombre o documento..." autocomplete="off"/>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrar</button>
+                    <a th:href="@{/pagos}" class="btn btn-light border flex-fill">Limpiar</a>
+                </div>
+            </div>
+        </form>
+
+        <section class="mn-kpis mb-4" aria-label="Totales del periodo">
+            <article class="mn-card mn-kpi">
+                <div class="mn-kpi__icon mn-tone--ATENDIDA"><i class="bi bi-cash-stack" aria-hidden="true"></i></div>
+                <div>
+                    <p class="mn-kpi__label">Cobrado</p>
+                    <p class="mn-kpi__value" th:text="'S/ ' + ${#numbers.formatDecimal(totales.cobrado, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</p>
+                    <p class="mn-kpi__hint" th:text="${totales.pagados} + ' pagos'">0 pagos</p>
+                </div>
+            </article>
+            <article class="mn-card mn-kpi">
+                <div class="mn-kpi__icon mn-tone--PENDIENTE"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div>
+                <div>
+                    <p class="mn-kpi__label">Por cobrar</p>
+                    <p class="mn-kpi__value" th:text="'S/ ' + ${#numbers.formatDecimal(totales.pendiente, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</p>
+                    <p class="mn-kpi__hint" th:text="${totales.pendientes} + ' pendientes'">0 pendientes</p>
+                </div>
+            </article>
+            <article class="mn-card mn-kpi">
+                <div class="mn-kpi__icon mn-tone--CANCELADA"><i class="bi bi-slash-circle" aria-hidden="true"></i></div>
+                <div>
+                    <p class="mn-kpi__label">Anulados</p>
+                    <p class="mn-kpi__value" th:text="${totales.anulados}">0</p>
+                    <p class="mn-kpi__hint">en el periodo</p>
+                </div>
+            </article>
+        </section>
+
+        <section class="mn-card">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title"
+                        th:text="|Pagos del ${#temporals.format(filtro.desde, 'dd/MM/yyyy')} al ${#temporals.format(filtro.hasta, 'dd/MM/yyyy')}|">Pagos</h2>
+                    <p class="mn-card__subtitle" th:text="${resultado.totalElementos} + ' registros'">0 registros</p>
+                </div>
+            </div>
+
+            <div th:if="${#lists.isEmpty(resultado.contenido)}" class="mn-empty">
+                <i class="bi bi-credit-card" aria-hidden="true"></i>
+                <span>No hay pagos para los filtros seleccionados.</span>
+            </div>
+
+            <div class="table-responsive" th:unless="${#lists.isEmpty(resultado.contenido)}">
+                <table class="table mn-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Registrado</th>
+                        <th scope="col">Paciente</th>
+                        <th scope="col">Cita</th>
+                        <th scope="col" class="text-end">Monto</th>
+                        <th scope="col">Medio</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Operación</th>
+                        <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="p : ${resultado.contenido}">
+                        <td class="text-nowrap" th:text="${#temporals.format(p.fechaRegistro, 'dd/MM/yyyy HH:mm')}">02/11/2026 10:00</td>
+                        <td>
+                            <span th:text="${p.paciente}">María González Pérez</span>
+                            <small class="d-block text-secondary" th:text="${p.psicologo}">Diego Ramos Chávez</small>
+                        </td>
+                        <td class="text-nowrap"
+                            th:text="|${#temporals.format(p.fechaCita, 'dd/MM/yyyy')} ${#temporals.format(p.horaCita, 'HH:mm')}|">02/11/2026 09:00</td>
+                        <td class="text-end mn-num text-nowrap" th:text="'S/ ' + ${#numbers.formatDecimal(p.monto, 1, 'COMMA', 2, 'POINT')}">S/ 150.00</td>
+                        <td th:text="${p.medioPago}">YAPE</td>
+                        <td>
+                            <span class="mn-estado"
+                                  th:classappend="${p.estado == 'PAGADO'} ? 'mn-tone--ATENDIDA' : (${p.estado == 'PENDIENTE'} ? 'mn-tone--PENDIENTE' : 'mn-tone--CANCELADA')"
+                                  th:text="${p.estado}">PAGADO</span>
+                        </td>
+                        <td class="small" th:text="${p.numeroOperacion ?: '—'}">OP-000123</td>
+                        <td class="text-end">
+                            <a th:href="@{/citas/{id}(id=${p.idCita})} + '#pagos'" class="btn btn-sm btn-light border">
+                                <i class="bi bi-eye" aria-hidden="true"></i> Cita
+                            </a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mn-card__footer d-flex flex-wrap align-items-center justify-content-between gap-2"
+                 th:if="${resultado.totalElementos > 0}">
+                <span th:text="|Mostrando ${resultado.desde()} - ${resultado.hasta()} de ${resultado.totalElementos} pagos|">Mostrando 1 - 15 de 40 pagos</span>
+                <nav aria-label="Paginación de pagos" th:if="${resultado.totalPaginas > 1}">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item" th:classappend="${resultado.tieneAnterior()} ? '' : 'disabled'">
+                            <a class="page-link" aria-label="Página anterior"
+                               th:href="@{/pagos(desde=${filtro.desde}, hasta=${filtro.hasta}, estado=${filtro.estado}, medio=${filtro.medioPago}, paciente=${paciente}, pagina=${resultado.pagina - 1})}">
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                            </a>
+                        </li>
+                        <li class="page-item" th:each="n : ${resultado.paginas()}" th:classappend="${n == resultado.pagina} ? 'active'">
+                            <a class="page-link" th:text="${n}" th:attr="aria-current=${n == resultado.pagina ? 'page' : null}"
+                               th:href="@{/pagos(desde=${filtro.desde}, hasta=${filtro.hasta}, estado=${filtro.estado}, medio=${filtro.medioPago}, paciente=${paciente}, pagina=${n})}">1</a>
+                        </li>
+                        <li class="page-item" th:classappend="${resultado.tieneSiguiente()} ? '' : 'disabled'">
+                            <a class="page-link" aria-label="Página siguiente"
+                               th:href="@{/pagos(desde=${filtro.desde}, hasta=${filtro.hasta}, estado=${filtro.estado}, medio=${filtro.medioPago}, paciente=${paciente}, pagina=${resultado.pagina + 1})}">
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+</body>
+</html>

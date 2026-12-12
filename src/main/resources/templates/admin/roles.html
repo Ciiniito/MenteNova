@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      lang="es">
+<head th:replace="~{fragments/panel :: head('Roles y permisos')}"></head>
+<body class="mn-panel">
+<div class="mn-layout">
+    <aside th:replace="~{fragments/panel :: sidebar('roles')}"></aside>
+
+    <main class="mn-main">
+        <header th:replace="~{fragments/panel :: topbar('Roles y permisos', 'Qué puede hacer cada rol y cuántas cuentas lo tienen.')}"></header>
+
+        <section class="mn-card mb-4">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title">Roles del sistema</h2>
+                    <p class="mn-card__subtitle">El rol de una cuenta se asigna en Usuarios.</p>
+                </div>
+                <a th:href="@{/admin/usuarios}" class="mn-link">Ir a usuarios</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table mn-table align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">Rol</th>
+                        <th scope="col">Descripción</th>
+                        <th scope="col" class="text-end">Cuentas</th>
+                        <th scope="col" class="text-end">Activas</th>
+                        <th scope="col">Cómo se asigna</th>
+                        <th scope="col"><span class="visually-hidden">Ver cuentas</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${roles}">
+                        <td class="fw-semibold" th:text="${r.etiqueta()}">Administrador</td>
+                        <td th:text="${r.descripcion}">Acceso total</td>
+                        <td class="text-end" th:text="${r.usuarios}">1</td>
+                        <td class="text-end" th:text="${r.usuariosActivos}">1</td>
+                        <td>
+                            <span th:if="${r.asignable}">En Usuarios (alta y cambio de rol)</span>
+                            <span th:if="${r.nombre == 'PSICOLOGO'}">Al registrar al profesional en Psicólogos</span>
+                            <span th:if="${r.nombre == 'PACIENTE'}">En el registro público o en Pacientes</span>
+                        </td>
+                        <td class="text-end">
+                            <a class="mn-link" th:href="@{/admin/usuarios(rol=${r.nombre})}">Ver cuentas</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="mn-card">
+            <div class="mn-card__header">
+                <div>
+                    <h2 class="mn-card__title">Permisos por rol</h2>
+                    <p class="mn-card__subtitle">Los aplica el sistema en cada pantalla y en cada operación; no se pueden modificar desde aquí.</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table mn-table align-middle text-center">
+                    <thead>
+                    <tr>
+                        <th scope="col" class="text-start">Función</th>
+                        <th scope="col">Administrador</th>
+                        <th scope="col">Recepcionista</th>
+                        <th scope="col">Psicólogo</th>
+                        <th scope="col">Paciente</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr><th scope="row" class="text-start fw-normal">Agenda</th><td>Sí</td><td>Sí</td><td>Solo la suya</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Crear, confirmar, reprogramar y cancelar citas</th><td>Sí</td><td>Sí</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Registrar asistencia o inasistencia</th><td>Sí</td><td>Sí</td><td>Solo sus citas</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Corregir una asistencia ya registrada</th><td>Sí</td><td>—</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Registrar y cobrar pagos</th><td>Sí</td><td>Sí</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Anular pagos</th><td>Sí</td><td>—</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Pacientes</th><td>Sí</td><td>Sí</td><td>Solo consulta de los suyos</td><td>Sus datos</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Psicólogos, especialidades y disponibilidad</th><td>Sí</td><td>Solo consulta</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Reportes de citas e inasistencias</th><td>Sí</td><td>Sí</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Reporte de ingresos</th><td>Sí</td><td>—</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Usuarios y roles</th><td>Sí</td><td>—</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Auditoría, monitoreo y tareas programadas</th><td>Sí</td><td>—</td><td>—</td><td>—</td></tr>
+                    <tr><th scope="row" class="text-start fw-normal">Mis citas (portal del paciente)</th><td>—</td><td>—</td><td>—</td><td>Sí</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/panel :: scripts}"></th:block>
+</body>
+</html>
