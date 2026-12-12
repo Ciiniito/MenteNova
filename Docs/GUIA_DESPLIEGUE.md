@@ -1,8 +1,9 @@
 # Guía de despliegue de MenteNova
 
 Cómo compilar, configurar y poner en marcha MenteNova en un servidor, paso a paso.
-Probado con JDK 17+ (compila con destino Java 17; verificado también sobre JDK 27), Maven 3.9.16
-(incluido como *wrapper*: no hay que instalar Maven) y PostgreSQL 15 o superior (verificado en 18.7).
+Requiere JDK 17 o superior (compila con destino Java 17; verificado con JDK 17 en Docker y CI y con
+JDK 26), Maven 3.9.16 (incluido como *wrapper*: no hay que instalar Maven) y PostgreSQL 15 o superior
+(verificado en 18.7). Spring Boot 4.1.3.
 
 ## 1. Compilar el ejecutable
 
@@ -10,7 +11,7 @@ Desde la raíz del proyecto. En Linux usa `./mvnw` en lugar de `.\mvnw.cmd`.
 
 | Objetivo | Comando | Resultado |
 |---|---|---|
-| Jar **con** pruebas unitarias | `.\mvnw.cmd clean package` | 208 pruebas, luego `target\mentenova-1.0.0.jar` |
+| Jar **con** pruebas unitarias | `.\mvnw.cmd clean package` | 213 pruebas, luego `target\mentenova-1.0.0.jar` |
 | Jar **sin** pruebas | `.\mvnw.cmd clean package -DskipTests` | `target\mentenova-1.0.0.jar` |
 | Jar con pruebas unitarias, de integración y cobertura | `.\mvnw.cmd clean verify -Pintegracion` | además `target\site\jacoco\index.html` |
 
@@ -144,7 +145,11 @@ WantedBy=multi-user.target
 Luego: `sudo systemctl enable --now mentenova`.
 
 La aplicación queda en `http://SERVIDOR:8080/mentenova/login`. Para publicarla, ponla detrás de un
-proxy HTTPS (Nginx o IIS) que reenvíe a `localhost:8080`.
+proxy HTTPS. El repositorio incluye la configuración de Caddy (`docker/caddy/Caddyfile`), que sirve
+también sin Docker: instala Caddy con el módulo de límite por IP
+(`xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.0`), copia el `Caddyfile` a `/etc/caddy/`
+y define `DOMINIO=<tu dominio>` y `APP_UPSTREAM=localhost:8080` en el entorno del servicio de Caddy.
+Cierra el puerto 8080 en el cortafuegos para que solo se entre por HTTPS.
 
 ## 5. Verificar el despliegue
 
@@ -166,9 +171,77 @@ proxy HTTPS (Nginx o IIS) que reenvíe a `localhost:8080`.
 
 Para volver atrás: restaura el jar anterior y, si el script de cambios no es compatible, el backup del paso 1.
 
-## 7. Evidencias sugeridas para el informe
+## 7. Despliegue con Docker Compose
+
+Alternativa a las secciones 1 a 4: levanta la aplicación, PostgreSQL y un proxy HTTPS (Caddy) en
+contenedores, con el mismo modelo de dos roles (`mentenova_owner` dueño de las tablas,
+`mentenova_app` con privilegios mínimos). Solo necesita Docker (Docker Desktop en Windows); no hace
+falta JDK, Maven ni PostgreSQL instalados. Los puertos 80 y 443 del equipo deben estar libres.
+
+```
+Internet ──HTTPS 443──▶ caddy ──HTTP 8080 (red interna)──▶ app ──5432 (red interna)──▶ db
+```
+
+```powershell
+Copy-Item .env.example .env        # completa POSTGRES_PASSWORD, DB_OWNER_PASSWORD y DB_PASSWORD
+docker compose up -d --build
+docker compose ps                  # los tres servicios deben quedar "healthy" o "Up"
+```
+
+Abre `https://localhost/mentenova/login`. HTTP redirige solo a HTTPS.
+
+| Archivo | Qué hace |
+|---|---|
+| `Dockerfile` | Compila con Maven y JDK 17 y genera una imagen con solo el JRE 17. La aplicación corre con el usuario `mentenova` (no root) y tiene `HEALTHCHECK` sobre `actuator/health`. |
+| `docker-compose.yml` | Servicios `db` (PostgreSQL 18), `app` y `caddy`. La base no publica puertos: solo la aplicación la alcanza por la red interna. Datos y logs quedan en los volúmenes `datos-postgres` y `logs-app`. |
+| `docker/caddy/Caddyfile` y `docker/caddy/Dockerfile` | Proxy inverso HTTPS. Caddy obtiene y renueva el certificado solo, redirige HTTP a HTTPS y limita por IP los `POST` de login y registro (`LIMITE_LOGIN_POR_MINUTO`, 10 por defecto; al pasarlo responde `429`). La imagen se compila con el módulo `caddy-ratelimit`. |
+| `docker/postgres/inicializar_mentenova.sh` | Se ejecuta **solo la primera vez** (volumen vacío): crea los dos roles y la base, aplica `mentenova_schema.sql`, los scripts de `database/cambios/` (registrados en `control_cambios`), los datos demo si `DATOS_DEMO=true` (si no, `data.sql`) y `roles_minimo_privilegio.sql`. |
+
+| Tarea | Comando |
+|---|---|
+| Ver logs de la aplicación | `docker compose logs -f app` |
+| Leer los archivos de log rotados | `docker compose exec app ls /app/logs` |
+| Actualizar a una versión nueva del código | `docker compose up -d --build app` |
+| Aplicar un script nuevo de `database/cambios/` | `docker compose exec db psql -U mentenova_owner -d mentenova -v ON_ERROR_STOP=1 -1 -f /mentenova/database/cambios/00X_nombre.sql` y luego `docker compose exec db psql -U mentenova_owner -d mentenova -v app=mentenova_app -f /mentenova/database/produccion/roles_minimo_privilegio.sql` |
+| Backup | `docker compose exec db pg_dump -U postgres -Fc -f /tmp/mentenova.dump mentenova` y luego `docker compose cp db:/tmp/mentenova.dump backups/` |
+| Detener (conserva los datos) | `docker compose down` |
+| Borrar todo y empezar de cero | `docker compose down -v` (elimina la base y los logs) |
+
+### 7.1 Certificado HTTPS
+
+| `DOMINIO` en `.env` | Certificado |
+|---|---|
+| `localhost` (por defecto) | Lo emite la CA local de Caddy. El navegador avisa que no es de confianza hasta que importes su raíz (abajo). |
+| Un dominio real, por ejemplo `citas.ejemplo.com` | Caddy lo pide y renueva solo con Let's Encrypt. El DNS debe apuntar al servidor y los puertos 80 y 443 deben estar abiertos. |
+
+Para quitar el aviso en Windows con `localhost`, confía en la raíz local de Caddy (solo en tu equipo):
+
+```powershell
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+Import-Certificate -FilePath caddy-root.crt -CertStoreLocation Cert:\CurrentUser\Root
+Remove-Item caddy-root.crt
+```
+
+Los certificados viven en el volumen `caddy-datos`: no lo borres en un servidor real, o Caddy tendrá
+que pedirlos de nuevo.
+
+La aplicación ya no publica el puerto 8080: solo Caddy la alcanza. Por eso la cookie de sesión es
+`Secure` y Spring ve la conexión como HTTPS gracias a `X-Forwarded-Proto`
+(`server.forward-headers-strategy=native` del perfil `prod`), así que envía HSTS y registra en los
+logs la IP del cliente que reenvía Caddy. En Docker Desktop esa IP es la puerta de enlace de la red
+de Docker; en un servidor Linux es la IP real del visitante.
+
+## 8. Evidencias sugeridas para el informe
 
 - Captura de `.\mvnw.cmd clean package` terminando en `BUILD SUCCESS` (con y sin `-DskipTests`).
 - Captura del arranque con `SPRING_PROFILES_ACTIVE=prod` y de `actuator/health`.
 - Captura del intento de arranque en `prod` **sin** `DB_PASSWORD` (muestra que no hay clave embebida).
 - Salida de `roles_minimo_privilegio.sql` (tabla de permisos) y de un `DROP TABLE pago` denegado.
+- Con Docker: `docker compose ps` con ambos servicios `healthy`, los logs `[mentenova-init]` de
+  `docker compose logs db` y `docker compose exec app id -un` mostrando el usuario `mentenova`.
+- GitHub Actions (`.github/workflows/ci.yml`): el job "Desplegar con Docker Compose y verificar"
+  repite este despliegue completo en cada *push* y comprueba HTTPS, cookies, cabeceras y límite por IP
+  (ver [REPORTE_PRUEBAS_Y_SEGURIDAD.md](REPORTE_PRUEBAS_Y_SEGURIDAD.md#21-integración-continua-github-actions)).
+- Con Caddy: el candado del navegador en `https://localhost/mentenova/login`, las cabeceras de la
+  respuesta (`Strict-Transport-Security`, cookie con `Secure`) y el `429` al superar el límite de
+  intentos por IP.

@@ -15,8 +15,8 @@ import com.mentenova.service.ValidacionCitaException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -51,16 +51,16 @@ class CitaControllerTest {
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private CitaService citaService;
 
-    @MockBean
+    @MockitoBean
     private PagoService pagoService;
 
-    @MockBean
+    @MockitoBean
     private UsuarioSesionService usuarioSesionService;
 
-    @MockBean
+    @MockitoBean
     private UserDetailsService userDetailsService;
 
     @BeforeEach

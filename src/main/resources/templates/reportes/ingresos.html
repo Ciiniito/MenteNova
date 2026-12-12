@@ -200,14 +200,7 @@
 
 <th:block th:replace="~{fragments/panel :: scripts}"></th:block>
 <th:block th:replace="~{fragments/panel :: graficos}"></th:block>
-<script th:inline="javascript">
-    const medios = /*[[${reporte.porMedioPago}]]*/ [];
-    const soles = new Intl.NumberFormat('es-PE', {style: 'currency', currency: 'PEN'});
-    const solesEnteros = new Intl.NumberFormat('es-PE', {style: 'currency', currency: 'PEN', maximumFractionDigits: 0});
-    MenteNovaGraficos.barrasHorizontales('graficoMedios',
-        medios.map(m => m.medioPago.charAt(0) + m.medioPago.slice(1).toLowerCase()),
-        medios.map(m => Number(m.monto)),
-        {serie: 'Ingreso pagado', formato: v => soles.format(v), formatoEje: v => solesEnteros.format(v)});
-</script>
+<script type="application/json" data-grafico="ingresosPorMedio" data-canvas="graficoMedios"
+        th:utext="${jsonVista.de(reporte.porMedioPago)}"></script>
 </body>
 </html>

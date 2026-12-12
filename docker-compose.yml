@@ -1,0 +1,93 @@
+# ============================================================================
+# MenteNova - despliegue con Docker Compose (aplicación + PostgreSQL)
+#
+#   1. Copia .env.example como .env y completa las claves de la sección "Docker".
+#   2. docker compose up -d --build
+#   3. Abre https://localhost/mentenova/login (o https://<DOMINIO>/...)
+#
+# Solo Caddy publica puertos (80 y 443). La aplicación y la base quedan en la red interna.
+#
+# Guía completa: Docs/GUIA_DESPLIEGUE.md (sección "Despliegue con Docker").
+# ============================================================================
+
+name: mentenova
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: postgres
+      MENTENOVA_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Define DB_OWNER_PASSWORD en .env}
+      MENTENOVA_APP_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      MENTENOVA_DATOS_DEMO: ${DATOS_DEMO:-true}
+      TZ: ${APP_TIMEZONE:-America/Lima}
+    volumes:
+      - datos-postgres:/var/lib/postgresql
+      - ./docker/postgres/inicializar_mentenova.sh:/docker-entrypoint-initdb.d/10_mentenova.sh:ro
+      - ./database:/mentenova/database:ro
+      - ./src/main/resources/data.sql:/mentenova/data.sql:ro
+    # Sin "ports": la base solo es accesible desde la red interna de Compose.
+    healthcheck:
+      # Por TCP: durante la inicialización Postgres solo escucha en el socket local, así que
+      # el servicio no queda "healthy" hasta que terminó de crear la base y cargar los datos.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d mentenova"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  app:
+    build: .
+    image: mentenova:1.0.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/mentenova
+      DB_USERNAME: mentenova_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Lima}
+      LOG_PATH: /app/logs
+      # Caddy termina HTTPS y reenvía X-Forwarded-*: la cookie de sesión puede ser "Secure".
+      COOKIE_SECURE: "true"
+      NOTIFICACIONES_MODO: ${NOTIFICACIONES_MODO:-simulado}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    # Sin "ports": solo Caddy llega a la aplicación, siempre por HTTPS.
+    expose:
+      - "8080"
+    volumes:
+      - logs-app:/app/logs
+
+  caddy:
+    build: ./docker/caddy
+    image: mentenova-caddy:2.11
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMINIO: ${DOMINIO:-localhost}
+      LIMITE_LOGIN_POR_MINUTO: ${LIMITE_LOGIN_POR_MINUTO:-10}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Certificados y claves de Caddy: deben persistir entre reinicios.
+      - caddy-datos:/data
+      - caddy-config:/config
+
+volumes:
+  datos-postgres:
+  logs-app:
+  caddy-datos:
+  caddy-config:

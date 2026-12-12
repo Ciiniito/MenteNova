@@ -1,0 +1,63 @@
+# ============================================================================
+# MenteNova - proxy inverso HTTPS con Caddy
+#
+# DOMINIO=localhost        -> certificado de la CA local de Caddy (el navegador avisa
+#                             hasta que confíes en su raíz; ver GUIA_DESPLIEGUE.md).
+# DOMINIO=citas.ejemplo.com -> certificado de Let's Encrypt automático (el DNS debe
+#                             apuntar al servidor y los puertos 80 y 443 estar abiertos).
+# HTTP redirige solo a HTTPS.
+# ============================================================================
+
+{
+	order rate_limit before reverse_proxy
+	# Certificado para clientes que no envían SNI (por ejemplo Java con "localhost", como OWASP ZAP).
+	default_sni {$DOMINIO:localhost}
+}
+
+{$DOMINIO:localhost} {
+	encode zstd gzip
+
+	# Límite por IP para el inicio de sesión y el registro. Complementa el bloqueo por
+	# correo de la aplicación (5 intentos / 15 min): frena a quien prueba muchos correos.
+	rate_limit {
+		zone login_y_registro_por_ip {
+			match {
+				method POST
+				path /mentenova/authenticate /mentenova/registro /mentenova/registro/*
+			}
+			key {remote_host}
+			events {$LIMITE_LOGIN_POR_MINUTO:10}
+			window 1m
+		}
+	}
+
+	# Spring Security envía las cabeceras de seguridad de la aplicación (CSP, HSTS, X-Frame-Options,
+	# nosniff, Referrer-Policy, Permissions-Policy, COOP, CORP, COEP). Para las respuestas que no vienen de
+	# ella (redirecciones de Caddy, rutas fuera de /mentenova) se ponen valores por defecto: el
+	# prefijo "?" solo agrega la cabecera si la respuesta no la trae.
+	header {
+		-Server
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "same-origin"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		?Cross-Origin-Opener-Policy "same-origin"
+		?Cross-Origin-Resource-Policy "same-origin"
+		?Cross-Origin-Embedder-Policy "require-corp"
+	}
+
+	redir / /mentenova/login 302
+
+	# En Docker el destino es el servicio "app"; con systemd usa APP_UPSTREAM=localhost:8080.
+	reverse_proxy {$APP_UPSTREAM:app:8080} {
+		health_uri /mentenova/actuator/health
+		health_interval 30s
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -60,6 +60,10 @@
     color: #0d6efd;
 }
 
+.auth-card--estrecha {
+    max-width: 420px;
+}
+
 .auth-card {
     background: #ffffff;
     overflow: hidden;

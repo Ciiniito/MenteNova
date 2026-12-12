@@ -1,0 +1,6 @@
+OSV-Scanner v2.7.1 - dependencias de MenteNova DESPUÉS de la actualización (Spring Boot 4.1.3)
+SBOM: target/classes/META-INF/sbom/application.cdx.json, generado el 2026-12-11
+
+Scanned /sbom/application.cdx.json file and found 106 packages
+
+No issues found

@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
@@ -42,7 +42,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PagoController.class)
@@ -55,13 +54,13 @@ class SeguridadAccesoTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @MockBean
+    @MockitoBean
     private PagoService pagoService;
 
-    @MockBean
+    @MockitoBean
     private UsuarioSesionService usuarioSesionService;
 
-    @MockBean
+    @MockitoBean
     private UserDetailsService userDetailsService;
 
     @ParameterizedTest(name = "{0} no puede abrir {1}")
@@ -130,9 +129,32 @@ class SeguridadAccesoTest {
     }
 
     @Test
+    void lasRespuestasLlevanUnaPoliticaCspQueNoPermiteCodigoEnLinea() throws Exception {
+        MvcResult resultado = mvc.perform(get("/pagos")).andReturn();
+
+        String csp = resultado.getResponse().getHeader("Content-Security-Policy");
+        assertThat(csp)
+                .contains("default-src 'self'", "script-src 'self' https://cdn.jsdelivr.net",
+                        "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'self'")
+                .doesNotContain("unsafe-inline", "unsafe-eval");
+    }
+
+    @Test
+    void lasRespuestasLimitanPermisosDelNavegadorYAislanElOrigen() throws Exception {
+        MvcResult resultado = mvc.perform(get("/pagos")).andReturn();
+
+        assertThat(resultado.getResponse().getHeader("Permissions-Policy"))
+                .contains("camera=()", "microphone=()", "geolocation=()", "payment=()");
+        assertThat(resultado.getResponse().getHeader("Cross-Origin-Opener-Policy")).isEqualTo("same-origin");
+        assertThat(resultado.getResponse().getHeader("Cross-Origin-Resource-Policy")).isEqualTo("same-origin");
+        assertThat(resultado.getResponse().getHeader("Cross-Origin-Embedder-Policy")).isEqualTo("require-corp");
+    }
+
+    @Test
     void sinSesionSeRedirigeAlLogin() throws Exception {
-        mvc.perform(get("/pagos")).andExpect(redirectedUrlPattern("**/login"));
-        mvc.perform(get("/citas")).andExpect(redirectedUrlPattern("**/login"));
+        // Spring Security 7 redirige con una ruta relativa ("/login"), no con una URL absoluta.
+        mvc.perform(get("/pagos")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/citas")).andExpect(redirectedUrl("/login"));
     }
 
     @Test

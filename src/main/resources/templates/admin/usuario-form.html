@@ -110,7 +110,7 @@
                                        minlength="8" maxlength="72" autocomplete="new-password" required/>
                                 <p class="form-text mt-0">De 8 a 72 caracteres, con letras y números. Entrégala al usuario por un medio seguro.</p>
                                 <button type="submit" class="btn btn-primary w-100"
-                                        onclick="return confirm('¿Cambiar la contraseña de este usuario?');">
+                                        data-confirmar="¿Cambiar la contraseña de este usuario?">
                                     <i class="bi bi-key" aria-hidden="true"></i> Restablecer contraseña
                                 </button>
                             </form>
@@ -119,7 +119,7 @@
                         <form th:if="${fila.activo and !fila.propio}" th:action="@{/admin/usuarios/{id}/estado(id=${idUsuario})}" method="post">
                             <input type="hidden" name="activo" value="false"/>
                             <button type="submit" class="btn btn-outline-danger w-100"
-                                    onclick="return confirm('El usuario no podrá iniciar sesión. ¿Desactivar la cuenta?');">
+                                    data-confirmar="El usuario no podrá iniciar sesión. ¿Desactivar la cuenta?">
                                 <i class="bi bi-person-slash" aria-hidden="true"></i> Desactivar cuenta
                             </button>
                         </form>

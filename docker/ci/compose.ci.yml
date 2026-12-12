@@ -1,0 +1,7 @@
+# Solo para CI y para correr las pruebas de integración contra la base de Docker:
+# publica PostgreSQL en 127.0.0.1:5432 del equipo (en docker-compose.yml no tiene puertos).
+#   docker compose -f docker-compose.yml -f docker/ci/compose.ci.yml up -d --wait db
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DB_PUERTO_LOCAL:-5432}:5432"

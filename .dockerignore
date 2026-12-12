@@ -1,0 +1,19 @@
+# Solo pom.xml y src/ entran a la imagen de la aplicación; el resto no debe ir al contexto de Docker.
+.git
+.github
+.idea
+.vscode
+.vs
+target
+logs
+backups
+imagen
+Docs
+scripts
+database
+docker
+*.md
+.env
+.env.*
+*.env
+*.dump

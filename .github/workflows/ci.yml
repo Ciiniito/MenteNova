@@ -1,0 +1,183 @@
+# ============================================================================
+# MenteNova - integración continua
+#   1. pruebas:    compila con Maven (JDK 17) y ejecuta las pruebas unitarias, las de
+#                  integración contra PostgreSQL y la cobertura de JaCoCo.
+#                  Analiza las dependencias (SBOM CycloneDX) con OSV-Scanner.
+#   2. despliegue: construye las imágenes, levanta app + PostgreSQL + Caddy con
+#                  Docker Compose, verifica HTTPS, cookies, cabeceras y límite por IP,
+#                  y escanea la aplicación con OWASP ZAP (baseline).
+#   3. dependency-check: OWASP Dependency-Check, solo si existe el secreto NVD_API_KEY.
+# Las claves de la base se generan en cada ejecución: no hacen falta secretos del repositorio.
+# ============================================================================
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Compilar y probar (Maven)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Generar claves temporales de la base
+        run: |
+          for variable in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_PASSWORD; do
+            clave="$(openssl rand -hex 24)"
+            echo "::add-mask::$clave"
+            echo "$variable=$clave" >> "$GITHUB_ENV"
+          done
+
+      - name: Levantar PostgreSQL con el esquema y los datos demo
+        run: docker compose -f docker-compose.yml -f docker/ci/compose.ci.yml up -d --wait db
+
+      - name: Pruebas unitarias, de integración y cobertura
+        env:
+          DB_TEST_URL: jdbc:postgresql://localhost:5432/mentenova
+          DB_TEST_USERNAME: mentenova_app
+          DB_TEST_PASSWORD: ${{ env.DB_PASSWORD }}
+        run: sh ./mvnw -B -ntp verify -Pintegracion
+
+      - name: Dependencias vulnerables (OSV-Scanner sobre el SBOM)
+        run: |
+          docker run --rm -v "$PWD/target/classes/META-INF/sbom:/sbom:ro" \
+            ghcr.io/google/osv-scanner:v2.7.1 scan source -L /sbom/application.cdx.json --format table
+
+      - name: Resumen de pruebas y cobertura
+        if: always()
+        run: sh .github/scripts/resumen_pruebas.sh >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar reportes de pruebas y cobertura
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-pruebas
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+            target/site/jacoco/
+            target/classes/META-INF/sbom/application.cdx.json
+          retention-days: 14
+
+      - name: Guardar el jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: mentenova-jar
+          path: target/mentenova-*.jar
+          retention-days: 14
+
+      - name: Logs de PostgreSQL
+        if: failure()
+        run: docker compose logs db
+
+  despliegue:
+    name: Desplegar con Docker Compose y verificar
+    needs: pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generar claves temporales de la base
+        run: |
+          for variable in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_PASSWORD; do
+            clave="$(openssl rand -hex 24)"
+            echo "::add-mask::$clave"
+            echo "$variable=$clave" >> "$GITHUB_ENV"
+          done
+
+      - name: Construir imágenes y levantar app + PostgreSQL + Caddy
+        run: docker compose up -d --build --wait
+
+      - name: Estado de los servicios
+        run: docker compose ps
+
+      - name: Verificar el despliegue
+        run: bash .github/scripts/verificar_despliegue.sh https://localhost
+
+      - name: Escaneo de seguridad con OWASP ZAP (baseline)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          cp seguridad/zap-reglas.tsv zap/
+          docker run --rm --network container:mentenova-caddy-1 -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost/mentenova/login \
+            -c zap-reglas.tsv -r zap-baseline.html -J zap-baseline.json -I
+
+      - name: Guardar el reporte de ZAP
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-zap
+          path: zap/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Logs de los servicios
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Detener y borrar los contenedores
+        if: always()
+        run: docker compose down -v
+
+  dependency-check:
+    name: OWASP Dependency-Check (opcional)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+    steps:
+      - name: Sin clave de la NVD
+        if: env.NVD_API_KEY == ''
+        run: echo "::notice::Dependency-Check se omite. Agrega el secreto NVD_API_KEY (gratuito en https://nvd.nist.gov/developers/request-an-api-key) para activarlo."
+
+      - uses: actions/checkout@v7
+        if: env.NVD_API_KEY != ''
+
+      - uses: actions/setup-java@v6
+        if: env.NVD_API_KEY != ''
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Caché de la base de vulnerabilidades
+        if: env.NVD_API_KEY != ''
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: dependency-check-${{ github.run_id }}
+          restore-keys: dependency-check-
+
+      - name: Analizar dependencias
+        if: env.NVD_API_KEY != ''
+        run: sh ./mvnw -B -ntp verify -DskipTests -DnvdApiKey="$NVD_API_KEY"
+
+      - name: Guardar el reporte
+        if: always() && env.NVD_API_KEY != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-dependency-check
+          path: target/dependency-check-report.*
+          if-no-files-found: ignore
+          retention-days: 14

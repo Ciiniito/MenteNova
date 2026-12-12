@@ -115,7 +115,7 @@
                                 <td>
                                     <div th:text="${p.psicologo}">Laura Méndez</div>
                                     <div class="mn-barra mt-1" th:title="${#numbers.formatDecimal(p.total * 100.0 / r.resumen.total, 1, 'COMMA', 1, 'POINT')} + ' % del total'">
-                                        <span th:style="'width:' + ${p.total * 100.0 / r.resumen.total} + '%'"></span>
+                                        <span th:data-ancho="${p.total * 100.0 / r.resumen.total}"></span>
                                     </div>
                                 </td>
                                 <td class="mn-num fw-semibold" th:text="${p.total}">0</td>
@@ -184,9 +184,7 @@
 
 <th:block th:replace="~{fragments/panel :: scripts}"></th:block>
 <th:block th:replace="~{fragments/panel :: graficos}"></th:block>
-<script th:inline="javascript">
-    const estados = /*[[${reporte.resumen.estados}]]*/ [];
-    MenteNovaGraficos.barrasHorizontales('graficoEstados', estados.map(e => e.nombre), estados.map(e => e.total));
-</script>
+<script type="application/json" data-grafico="estados" data-canvas="graficoEstados"
+        th:utext="${jsonVista.de(reporte.resumen.estados)}"></script>
 </body>
 </html>

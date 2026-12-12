@@ -1,5 +1,7 @@
 # MenteNova - Sistema de Gestión de Citas
 
+[![CI](https://github.com/Ciiniito/MenteNova/actions/workflows/ci.yml/badge.svg)](https://github.com/Ciiniito/MenteNova/actions/workflows/ci.yml)
+
 Sistema web de gestión administrativa de citas para el Centro Psicológico MenteNova (Curso Integrador I).
 No guarda datos clínicos: solo agenda, pagos y trazabilidad.
 
@@ -7,7 +9,7 @@ No guarda datos clínicos: solo agenda, pagos y trazabilidad.
 
 | Capa | Tecnología |
 |------|------------|
-| Backend | Java 17, Spring Boot 3.2.5, Spring MVC |
+| Backend | Java 17, Spring Boot 4.1.3, Spring MVC |
 | Seguridad | Spring Security (login por formulario, BCrypt, roles, CSRF) |
 | Vistas | Thymeleaf + Bootstrap 5.3 |
 | Persistencia | Spring Data JPA / Hibernate y `NamedParameterJdbcTemplate` |
@@ -33,7 +35,7 @@ No guarda datos clínicos: solo agenda, pagos y trazabilidad.
 
 ## Requisitos
 
-- JDK 17 o superior.
+- JDK 17 o superior (o solo Docker: ver más abajo).
 - PostgreSQL 15 o superior.
 - Maven no hace falta: el proyecto incluye el *wrapper* (`mvnw.cmd` / `mvnw`).
 
@@ -50,6 +52,19 @@ java -jar target\mentenova-1.0.0.jar
 
 Abre `http://localhost:8080/mentenova/login`.
 
+## Puesta en marcha con Docker
+
+Solo requiere Docker. Levanta la aplicación, PostgreSQL con los datos demo y Caddy como proxy HTTPS:
+
+```powershell
+Copy-Item .env.example .env        # completa POSTGRES_PASSWORD, DB_OWNER_PASSWORD y DB_PASSWORD
+docker compose up -d --build
+```
+
+Abre `https://localhost/mentenova/login`.
+
+Detalles en [Docs/GUIA_DESPLIEGUE.md](Docs/GUIA_DESPLIEGUE.md#7-despliegue-con-docker-compose).
+
 ### Usuarios de demostración (clave `Demo1234!`)
 
 | Correo | Rol |
@@ -64,7 +79,7 @@ Solo para desarrollo: no cargues los datos demo en producción.
 ## Pruebas
 
 ```powershell
-.\mvnw.cmd test                      # 208 pruebas unitarias y de capa web
+.\mvnw.cmd test                      # 213 pruebas unitarias y de capa web
 .\database\actualizar_base_local.ps1 -BaseDatos mentenova_test -ClavePostgres <clave>   # una sola vez
 .\mvnw.cmd verify -Pintegracion      # + 43 pruebas de integración con PostgreSQL y cobertura JaCoCo
 ```

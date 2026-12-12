@@ -177,12 +177,7 @@
 
 <th:block th:replace="~{fragments/panel :: scripts}"></th:block>
 <th:block th:replace="~{fragments/panel :: graficos}"></th:block>
-<script th:inline="javascript">
-    const tendencia = /*[[${reporte.tendencia}]]*/ [];
-    MenteNovaGraficos.lineasPorcentaje('graficoTendencia', tendencia.map(t => t.etiqueta), [
-        {nombre: 'Tasa de inasistencia', valores: tendencia.map(t => t.tasaInasistencia)},
-        {nombre: 'Tasa de cancelación', valores: tendencia.map(t => t.tasaCancelacion)}
-    ]);
-</script>
+<script type="application/json" data-grafico="tendencia" data-canvas="graficoTendencia"
+        th:utext="${jsonVista.de(reporte.tendencia)}"></script>
 </body>
 </html>

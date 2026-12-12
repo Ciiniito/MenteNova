@@ -28,7 +28,7 @@
 
     <!-- Derecha: Formulario de acceso -->
     <div class="login-form flex-grow-1 d-flex justify-content-center align-items-center p-4">
-        <div class="auth-card w-100" style="max-width: 420px;">
+        <div class="auth-card auth-card--estrecha w-100">
             <div class="auth-encabezado text-center">
                 <h2 class="h3 fw-semibold mb-1">Iniciar sesión</h2>
                 <p class="text-muted mb-0">Accede a tu cuenta de MenteNova</p>
@@ -75,14 +75,15 @@
                             <button type="button"
                                     class="btn btn-outline-secondary btn-ojo"
                                     id="togglePassword"
+                                    data-alternar-clave="password"
                                     aria-label="Mostrar contraseña"
                                     aria-pressed="false"
                                     title="Mostrar contraseña">
-                                <svg id="iconoMostrar" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <svg id="iconoMostrar" data-icono-mostrar xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/>
                                     <circle cx="12" cy="12" r="3"/>
                                 </svg>
-                                <svg id="iconoOcultar" class="d-none" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <svg id="iconoOcultar" data-icono-ocultar class="d-none" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.5 6.6C3.6 8.5 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/>
                                     <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>
                                     <path d="M3 3l18 18"/>
@@ -114,26 +115,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
-        integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq4"
+        integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"
         crossorigin="anonymous"></script>
-<script>
-    // Toggle mostrar / ocultar contraseña
-    const toggleBtn = document.getElementById('togglePassword');
-    const passwordInput = document.getElementById('password');
-    const iconoMostrar = document.getElementById('iconoMostrar');
-    const iconoOcultar = document.getElementById('iconoOcultar');
-
-    toggleBtn.addEventListener('click', function () {
-        const visible = passwordInput.getAttribute('type') === 'password';
-        passwordInput.setAttribute('type', visible ? 'text' : 'password');
-        iconoMostrar.classList.toggle('d-none', visible);
-        iconoOcultar.classList.toggle('d-none', !visible);
-        const etiqueta = visible ? 'Ocultar contraseña' : 'Mostrar contraseña';
-        toggleBtn.setAttribute('aria-label', etiqueta);
-        toggleBtn.setAttribute('title', etiqueta);
-        toggleBtn.setAttribute('aria-pressed', String(visible));
-        passwordInput.focus();
-    });
-</script>
+<script th:src="@{/js/pagina.js}" defer></script>
 </body>
 </html>

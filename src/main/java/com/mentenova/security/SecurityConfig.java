@@ -15,6 +15,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.header.writers.CrossOriginEmbedderPolicyHeaderWriter.CrossOriginEmbedderPolicy;
+import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 import jakarta.servlet.ServletException;
@@ -25,6 +28,27 @@ import java.io.IOException;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    /** Origen de Bootstrap, Bootstrap Icons y Chart.js (cargados con integridad SRI). */
+    private static final String CDN = "https://cdn.jsdelivr.net";
+
+    /**
+     * Sin 'unsafe-inline': las páginas no ejecutan JavaScript ni estilos escritos en el HTML.
+     * El código va en /js y los datos de los gráficos en bloques &lt;script type="application/json"&gt;.
+     */
+    static final String POLITICA_CSP = String.join("; ",
+            "default-src 'self'",
+            "script-src 'self' " + CDN,
+            "style-src 'self' " + CDN,
+            "font-src 'self' " + CDN,
+            "img-src 'self' data:",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'");
+
+    static final String POLITICA_PERMISOS = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
     private final UserDetailsService userDetailsService;
 
@@ -52,7 +76,13 @@ public class SecurityConfig {
                 .csrf(Customizer.withDefaults())
                 .headers(headers -> headers
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
-                        .frameOptions(f -> f.deny()))
+                        .frameOptions(f -> f.deny())
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(POLITICA_CSP))
+                        .permissionsPolicyHeader(p -> p.policy(POLITICA_PERMISOS))
+                        .crossOriginOpenerPolicy(c -> c.policy(CrossOriginOpenerPolicy.SAME_ORIGIN))
+                        .crossOriginResourcePolicy(c -> c.policy(CrossOriginResourcePolicy.SAME_ORIGIN))
+                        // Los recursos del CDN se piden en modo CORS (crossorigin="anonymous"), así que cumplen require-corp.
+                        .crossOriginEmbedderPolicy(c -> c.policy(CrossOriginEmbedderPolicy.REQUIRE_CORP)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/registro/**", "/css/**", "/js/**", "/images/**", "/error").permitAll()
                         .requestMatchers("/dashboard", "/dashboard/**")
@@ -122,8 +152,7 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager(
             UserDetailsService userDetailsService,
             PasswordEncoder passwordEncoder) {
-        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
-        authProvider.setUserDetailsService(userDetailsService);
+        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder);
         return new ProviderManager(authProvider);
     }

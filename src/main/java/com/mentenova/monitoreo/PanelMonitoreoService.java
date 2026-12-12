@@ -15,9 +15,9 @@ import io.micrometer.core.instrument.distribution.CountAtBucket;
 import io.micrometer.core.instrument.distribution.HistogramSnapshot;
 import io.micrometer.core.instrument.distribution.ValueAtPercentile;
 import io.micrometer.core.instrument.search.Search;
-import org.springframework.boot.actuate.health.CompositeHealth;
-import org.springframework.boot.actuate.health.HealthComponent;
-import org.springframework.boot.actuate.health.HealthEndpoint;
+import org.springframework.boot.health.actuate.endpoint.CompositeHealthDescriptor;
+import org.springframework.boot.health.actuate.endpoint.HealthDescriptor;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
@@ -102,9 +102,9 @@ public class PanelMonitoreoService {
     }
 
     Salud salud() {
-        HealthComponent general = salud.health();
+        HealthDescriptor general = salud.health();
         Map<String, String> componentes = new LinkedHashMap<>();
-        if (general instanceof CompositeHealth compuesta) {
+        if (general instanceof CompositeHealthDescriptor compuesta) {
             compuesta.getComponents().forEach((nombre, componente) ->
                     componentes.put(nombre, componente.getStatus().getCode()));
         }

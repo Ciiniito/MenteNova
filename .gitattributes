@@ -1,0 +1,4 @@
+# Los scripts que se ejecutan en Linux (contenedores, servidores) deben quedar con saltos de línea LF,
+# aunque el repositorio se clone en Windows con core.autocrlf=true.
+*.sh   text eol=lf
+mvnw   text eol=lf

@@ -291,10 +291,8 @@
 <th:block th:replace="~{fragments/panel :: scripts}"></th:block>
 <th:block th:if="${dashboard.resumenPeriodo != null}">
     <th:block th:replace="~{fragments/panel :: graficos}"></th:block>
-    <script th:inline="javascript">
-        const estados = /*[[${dashboard.resumenPeriodo.estados}]]*/ [];
-        MenteNovaGraficos.barrasHorizontales('graficoEstados', estados.map(e => e.nombre), estados.map(e => e.total));
-    </script>
+    <script type="application/json" data-grafico="estados" data-canvas="graficoEstados"
+            th:utext="${jsonVista.de(dashboard.resumenPeriodo.estados)}"></script>
 </th:block>
 </body>
 </html>
